@@ -50,7 +50,7 @@ Kerjakan di laptop, sebaiknya di **jendela privat** (Ctrl+Shift+N) dengan **hany
 ### C. Isi toko dari pintu belakang
 
 1. **Akun → Ganti password saya.**
-2. **Pengaturan:** isi nama usaha, nomor WhatsApp penjual, Instagram, bar pengumuman, cara terima pesanan, dan **Pembayaran** (unggah gambar QRIS, rekening transfer, bayar di tempat, konfirmasi WhatsApp). Lalu klik **Simpan pengaturan**. Logo Sabrina sudah terpasang; unggah logo lain hanya kalau ingin mengganti.
+2. **Pengaturan:** isi nama usaha, nomor WhatsApp penjual, Instagram, Facebook, bar pengumuman, cara terima pesanan, dan **Pembayaran** (unggah gambar QRIS, rekening transfer, bayar di tempat, konfirmasi WhatsApp). Lalu klik **Simpan pengaturan**. Logo Sabrina sudah terpasang; unggah logo lain hanya kalau ingin mengganti. Kontak di logo (WA 0812 4618 9898, Instagram Wahyudiana_82, Facebook Wahyu Diana) terisi otomatis bila kolomnya masih kosong, dan tampil di bagian bawah toko.
 3. **Pengaturan → Testimoni pembeli:** salin ulasan asli pembeli (dari chat atau komentar), lalu **Simpan testimoni**.
 4. **Produk:** hapus 3 produk contoh, lalu tambahkan produkmu. Isi harga jual, **biaya produksi per unit** (bisa dihitung dari rincian bahan, kemasan, dan tenaga), stok, varian, foto, dan label.
 5. **Akun → Tambah akun:** maksimal 2 admin dan staff sebanyak yang perlu.

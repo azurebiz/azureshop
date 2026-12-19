@@ -467,10 +467,13 @@
           <div class="medan"><label for="sIg">Instagram</label>
             <div class="awalan"><span>@</span><input type="text" id="sIg" maxlength="60" placeholder="namatoko" autocapitalize="none" spellcheck="false"></div>
             <span class="bantu">Tampil di atas dan bawah halaman toko.</span></div>
-          <div class="medan"><label for="sPengumuman">Bar pengumuman (opsional)</label>
-            <input type="text" id="sPengumuman" maxlength="140" placeholder="Fresh baked setiap pagi. Custom cake dipesan H-2.">
-            <span class="bantu">Satu kalimat di paling atas toko. Kosongkan untuk menyembunyikan.</span></div>
+          <div class="medan"><label for="sFb">Facebook</label>
+            <input type="text" id="sFb" maxlength="200" placeholder="Wahyu Diana https://facebook.com/namaprofil">
+            <span class="bantu">Tulis nama. Tambahkan link profil di belakangnya supaya bisa diketuk pembeli.</span></div>
         </div>
+        <div class="medan"><label for="sPengumuman">Bar pengumuman (opsional)</label>
+          <input type="text" id="sPengumuman" maxlength="140" placeholder="Fresh baked setiap pagi. Custom cake dipesan H-2.">
+          <span class="bantu">Satu kalimat di paling atas toko. Kosongkan untuk menyembunyikan.</span></div>
         <div class="medan"><span class="label">Logo</span>
           <div class="logo-edit">
             <div class="pratinjau" id="pratLogo"></div>
@@ -1740,7 +1743,7 @@
     $('sNama').value = s.nama_usaha || ''; $('sWa').value = s.no_whatsapp ? '0' + String(s.no_whatsapp).replace(/^62/, '') : '';
     $('sTagline').value = s.tagline || ''; $('sDeskripsi').value = s.deskripsi || '';
     $('sAlamat').value = s.alamat || ''; $('sJam').value = s.jam_buka || '';
-    $('sIg').value = s.instagram || ''; $('sPengumuman').value = s.pengumuman || '';
+    $('sIg').value = s.instagram || ''; $('sFb').value = s.facebook || ''; $('sPengumuman').value = s.pengumuman || '';
     $('sLogo').value = s.logo_url || ''; pratinjauLogo();
     try { A.testi = JSON.parse(s.testimoni || '[]'); } catch (e) { A.testi = []; }
     if (!Array.isArray(A.testi)) A.testi = [];
@@ -1879,7 +1882,7 @@
     apiA('apiSimpanSetelan', {
       nama_usaha: $('sNama').value, no_whatsapp: $('sWa').value, tagline: $('sTagline').value, deskripsi: $('sDeskripsi').value,
       alamat: $('sAlamat').value, jam_buka: $('sJam').value, logo_url: $('sLogo').value.trim(),
-      instagram: $('sIg').value.trim(), pengumuman: $('sPengumuman').value,
+      instagram: $('sIg').value.trim(), facebook: $('sFb').value.trim(), pengumuman: $('sPengumuman').value,
       toko_buka: $('sBuka').checked, pesan_tutup: $('sPesanTutup').value, opsi_diantar: $('sAntar').checked,
       opsi_ambil: $('sAmbil').checked, catatan_checkout: $('sCatatan').value,
       bayar_qris: $('sQris').checked, qris_url: $('sQrisUrl').value.trim(), bayar_transfer: $('sTransfer').checked,

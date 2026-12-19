@@ -38,12 +38,13 @@ const SETELAN_AWAL = [
   ['nama_usaha', 'Sabrina Cake n Cookies', 'Nama toko yang tampil di halaman pembeli'],
   ['tagline', 'Kaya Rasa Selera Sang Penikmat', 'Kalimat di bawah nama toko'],
   ['deskripsi', '', 'Keterangan tambahan (opsional)'],
-  ['no_whatsapp', '', 'Nomor WhatsApp penjual, contoh 081234567890'],
+  ['no_whatsapp', '6281246189898', 'Nomor WhatsApp penjual, contoh 081234567890'],
   ['alamat', '', 'Alamat atau area layanan (opsional)'],
   ['jam_buka', '', 'Contoh: Senin–Sabtu, 08.00–17.00 (opsional)'],
   ['logo_url', '', 'Link gambar logo (kosong = logo bawaan di GitHub)'],
   ['pengumuman', '', 'Teks bar pengumuman di paling atas toko (kosong = tidak tampil)'],
-  ['instagram', '', 'Username Instagram tanpa @ (opsional)'],
+  ['instagram', 'Wahyudiana_82', 'Username Instagram tanpa @ (opsional)'],
+  ['facebook', 'Wahyu Diana', 'Nama Facebook, boleh ditambah link profil (opsional)'],
   ['testimoni', '[]', 'Diisi dari pintu belakang > Pengaturan > Testimoni'],
   ['catatan_checkout', 'Ongkos kirim dan cara bayar dikonfirmasi lewat WhatsApp.', 'Catatan di nota pesanan'],
   ['opsi_diantar', 'YA', 'Pembeli bisa pilih "Diantar" (YA/TIDAK)'],
@@ -63,7 +64,9 @@ const STATUS_PESANAN = ['Baru', 'Diproses', 'Dikirim', 'Selesai', 'Batal'];
 const STATUS_BAYAR = ['Belum bayar', 'Lunas'];
 const METODE_BAYAR = { qris: 'QRIS', transfer: 'Transfer bank', cod: 'Bayar di tempat', wa: 'Konfirmasi via WhatsApp' };
 const MAKS_ADMIN = 2;
-const VERSI_SKEMA = '2';
+const VERSI_SKEMA = '3';
+/** Kontak yang tercetak di logo; diisi otomatis bila masih kosong saat pembaruan ke skema 3. */
+const KONTAK_BAWAAN = ['no_whatsapp', 'instagram', 'facebook'];
 /** Label yang bisa dipilih admin untuk tiap produk (maks. 2 per produk). */
 const LABEL_PRODUK = ['Andalan', 'Baru', 'Fresh Baked', 'Less Sugar', 'Pre-order'];
 /** Batas ukuran file hasil kompres yang diterima server, per jenis gambar. */
@@ -71,6 +74,7 @@ const BATAS_UNGGAH = { produk: 300 * 1024, logo: 150 * 1024, qris: 800 * 1024 };
 /** Terlaris: produk terjual paling banyak dalam N hari terakhir. */
 const TERLARIS_HARI = 30, TERLARIS_MAKS = 4, TERLARIS_MIN = 3;
 const KUNCI_CACHE_TOKO = 'toko_publik';
+const POLA_FB = /^https:\/\/(www\.|m\.|web\.)?(facebook|fb)\.com\/[^\s<>"']+$/i;
 const SESI_DETIK = 6 * 60 * 60;
 const FORMAT_RP = '"Rp"#,##0';
 
@@ -767,6 +771,11 @@ function apiSimpanSetelan(token, s) {
     if (/^opsi_|^toko_buka$|^bayar_/.test(k)) v = v === true || /^(ya|true|1)$/i.test(String(v)) ? 'YA' : 'TIDAK';
     else if (k === 'pengumuman') {
       v = teks_(v, 140);
+    } else if (k === 'facebook') {
+      v = teks_(v, 200).replace(/http:\/\//gi, 'https://');
+      const tautan = (v.match(/https:\/\/\S+/g) || []);
+      if (tautan.length > 1 || (tautan.length && !POLA_FB.test(tautan[0]))) throw new Error('Link Facebook harus berupa satu link profil dari facebook.com.');
+      if (v.replace(/https:\/\/\S+/, '').trim().length > 60) throw new Error('Nama Facebook maksimal 60 huruf.');
     } else if (k === 'instagram') {
       v = teks_(v, 60).replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/\/.*$/, '');
       if (v && !/^[A-Za-z0-9._]{1,30}$/.test(v)) throw new Error('Username Instagram hanya boleh huruf, angka, titik, dan garis bawah.');
@@ -1177,6 +1186,7 @@ function dataToko_() {
   publik.opsi_ambil = yaTidak_(set.opsi_ambil);
   publik.toko_buka = yaTidak_(set.toko_buka);
   publik.wa = normalHp_(set.no_whatsapp);
+  publik.facebook = facebookPublik_(set.facebook);
   publik.ada_whatsapp = !!publik.wa;
   publik.bayar = metodeAktif_(set).map(function (k) { return { kode: k, label: METODE_BAYAR[k] }; });
   publik.testimoni = bersihkanTestimoni_(set.testimoni, false);
@@ -1210,6 +1220,15 @@ function terlaris_(aktif) {
     .sort(function (a, b) { return jumlah[b] - jumlah[a]; })
     .slice(0, TERLARIS_MAKS)
     .map(function (id) { return { id: id, terjual: jumlah[id] }; });
+}
+
+/** Setelan facebook: "Nama" atau "Nama https://facebook.com/profil". */
+function facebookPublik_(s) {
+  s = String(s || '').trim();
+  const m = s.match(/https:\/\/\S+/);
+  const url = m && POLA_FB.test(m[0]) ? m[0] : '';
+  const nama = s.replace(/https?:\/\/\S+/g, '').trim().slice(0, 60);
+  return (nama || url) ? { nama: nama, url: url } : null;
 }
 
 /** Testimoni disimpan sebagai JSON di Pengaturan: [{nama, isi, ket}], maks. 10. */
@@ -1407,6 +1426,7 @@ function buatAkun_(d) {
 /** Pastikan kolom & pengaturan terbaru ada (aman dijalankan berulang). */
 function pastikanSkema_(paksa) {
   const props = PropertiesService.getScriptProperties();
+  const versiLama = Number(props.getProperty('VERSI_SKEMA') || 0);
   if (!paksa && props.getProperty('VERSI_SKEMA') === VERSI_SKEMA) return;
   if (!props.getProperty('SS_ID')) return;
   const lock = LockService.getScriptLock();
@@ -1423,12 +1443,26 @@ function pastikanSkema_(paksa) {
       shP.getRange(2, iBayar, shP.getMaxRows() - 1, 1).setDataValidation(
         SpreadsheetApp.newDataValidation().requireValueInList(STATUS_BAYAR, true).setAllowInvalid(true).build());
     }
-    tambahKunciSetelan_(siapkanSheet_(ss, SHEET.SETELAN, KOLOM.SETELAN));
+    const shS = siapkanSheet_(ss, SHEET.SETELAN, KOLOM.SETELAN);
+    tambahKunciSetelan_(shS);
+    if (versiLama < 3) isiBawaanKosong_(shS, KONTAK_BAWAAN);
     props.setProperty('VERSI_SKEMA', VERSI_SKEMA);
     segarkanToko_();
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Isi nilai bawaan untuk kunci yang barisnya ada tetapi nilainya masih kosong. */
+function isiBawaanKosong_(sh, kunci) {
+  if (sh.getLastRow() < 2) return;
+  const nilai = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues();
+  nilai.forEach(function (r, i) {
+    const k = String(r[0]);
+    if (kunci.indexOf(k) === -1 || String(r[1]).trim() !== '') return;
+    const awal = SETELAN_AWAL.filter(function (x) { return x[0] === k; })[0];
+    if (awal && awal[1]) sh.getRange(i + 2, 2).setValue(awal[1]);
+  });
 }
 
 function tambahKunciSetelan_(sh) {

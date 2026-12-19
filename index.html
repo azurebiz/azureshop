@@ -222,6 +222,8 @@
   .kaki h3 { font-size: .9rem; color: var(--blush); margin-bottom: 8px; }
   .kaki ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
   .kaki a { color: var(--blush); text-underline-offset: 3px; }
+  .kontak-kaki li { display: flex; align-items: center; gap: 9px; }
+  .kontak-kaki svg { width: 18px; height: 18px; flex: none; color: var(--rose); }
   .kualitas { display: inline-grid; grid-auto-flow: column; gap: 3px; padding: 3px; border-radius: 999px; background: #3D2A25; }
   .kualitas button { border: 0; background: none; color: #EBD6D1; border-radius: 999px; padding: 6px 12px; font-size: .82rem; font-weight: 700; }
   .kualitas button[aria-pressed="true"] { background: var(--rose); color: var(--kakao); }
@@ -481,6 +483,7 @@
     hati: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg>',
     hatiIsi: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg>',
     bintang: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>',
+    fb: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.6 21v-7.6h2.6l.4-3h-3V8.5c0-.9.3-1.5 1.5-1.5h1.6V4.3c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.3H7.8v3h2.7V21z"/></svg>',
     ig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>',
     wa: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 15l-1.4 5 5.1-1.3A9.9 9.9 0 1 0 12.04 2zm0 18.1a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3a8.2 8.2 0 1 1 6.9 3.8zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.3.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>',
     // hiasan garis cookies di sekitar logo (layar lebar)
@@ -806,11 +809,15 @@
   function renderKaki() {
     var s = S.data.setelan;
     var k = $('kaki'); k.innerHTML = ''; k.hidden = false;
-    var kontak = el('ul', null,
-      s.wa ? el('li', null, el('a', { href: 'https://wa.me/' + s.wa, target: '_blank', rel: 'noopener', text: 'WhatsApp ' + waTampil(s.wa) })) : null,
-      s.instagram ? el('li', null, el('a', { href: 'https://instagram.com/' + encodeURIComponent(s.instagram), target: '_blank', rel: 'noopener', text: 'Instagram @' + s.instagram })) : null,
-      s.alamat ? el('li', { text: s.alamat }) : null,
-      s.jam_buka ? el('li', { text: s.jam_buka }) : null);
+    var fb = s.facebook;
+    var baris = function (ikon, isi) { var li = el('li', null, isi); li.insertAdjacentHTML('afterbegin', ikon); return li; };
+    var kontak = el('ul', { class: 'kontak-kaki' },
+      s.wa ? baris(IKON.wa, el('a', { href: 'https://wa.me/' + s.wa, target: '_blank', rel: 'noopener', 'aria-label': 'WhatsApp ' + waTampil(s.wa), text: waTampil(s.wa) })) : null,
+      s.instagram ? baris(IKON.ig, el('a', { href: 'https://instagram.com/' + encodeURIComponent(s.instagram), target: '_blank', rel: 'noopener', 'aria-label': 'Instagram ' + s.instagram, text: s.instagram })) : null,
+      fb ? baris(IKON.fb, fb.url ? el('a', { href: fb.url, target: '_blank', rel: 'noopener', 'aria-label': 'Facebook ' + (fb.nama || ''), text: fb.nama || 'Facebook' })
+        : el('span', { 'aria-label': 'Facebook ' + fb.nama, text: fb.nama })) : null,
+      s.alamat ? baris(IKON.pin, el('span', { text: s.alamat })) : null,
+      s.jam_buka ? baris(IKON.jam, el('span', { text: s.jam_buka })) : null);
     var kualitas = el('div', null, el('h3', { text: 'Kualitas foto' }),
       el('div', { class: 'kualitas', id: 'pilihKualitas', role: 'group', 'aria-label': 'Kualitas foto' }),
       el('p', { class: 'kualitas-ket', id: 'ketKualitas', 'aria-live': 'polite' }));
