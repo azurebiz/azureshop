@@ -65,6 +65,7 @@ Kerjakan di laptop, sebaiknya di **jendela privat** (Ctrl+Shift+N) dengan **hany
 | Kelola akun staff | ✓ | – |
 
 - Admin tidak bisa mengubah atau menghapus admin lain.
+- Staff yang lupa password klik **Lupa password?** di layar masuk; permintaannya muncul di **Akun** milik admin (ada angka penanda di menu Akun).
 - Pemilik Google Sheet tetap memegang kunci terakhir. Lewat menu **Toko Online → Reset password akun / Hapus akun** di Google Sheet, ia bisa mengatur semua akun, termasuk admin.
 - Password disimpan ter-hash di Script Properties Apps Script, tidak di Google Sheet dan tidak di GitHub.
 
@@ -87,6 +88,6 @@ Gambar QRIS biasa (QRIS statis) dan transfer bank **tidak** memberi tahu web saa
 | "Link Apps Script di config.js belum diisi dengan benar" | Isi `config.js` dengan URL yang berakhiran `/exec` (langkah B). |
 | "Tidak bisa terhubung ke server toko" | Pastikan deployment **Who has access: Anyone** dan URL di `config.js` sesuai dengan deployment yang aktif. |
 | Editor Apps Script "tidak dapat membuka file" | Pakai jendela privat dengan hanya satu akun Google. |
-| Lupa password | Admin bisa mereset password staff di menu **Akun**. Untuk akun admin, pakai menu **Toko Online → Reset password akun** di Google Sheet. |
+| Lupa password | Staff: klik **Lupa password?** di layar masuk, lalu admin membuat password baru di **Akun → Permintaan reset password**. Admin: pemilik Google Sheet membuat password baru lewat menu **Toko Online → Reset password akun**. |
 | Halaman masih tampilan lama | GitHub Pages butuh sampai 10 menit. Muat ulang dengan Ctrl+F5. |
 | Foto atau QRIS tidak muncul | Foto disimpan di Google Drive dan dibagikan "siapa saja yang memiliki link". Akun Google sekolah atau kantor bisa melarang berbagi publik, jadi pakai akun Gmail pribadi. |

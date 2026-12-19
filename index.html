@@ -72,6 +72,9 @@
   .produk-nama { margin: 0; font-size: .98rem; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .produk-harga { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: -0.01em; }
   .produk-sub { margin: -4px 0 0; font-size: .82rem; color: var(--redup); }
+  .produk-stok { margin: -4px 0 0; font-size: .82rem; font-weight: 600; color: var(--redup); font-variant-numeric: tabular-nums; }
+  .produk-stok.menipis { color: #a15c00; }
+  .produk-stok.habis { color: var(--bahaya); }
   .foto-wadah { position: relative; }
   .aksi-foto { position: absolute; right: 8px; bottom: 8px; }
   .tombol-plus { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--aksen); color: var(--aksen-teks); display: grid; place-items: center; box-shadow: 0 1px 0 rgba(0,0,0,.08); }
@@ -455,13 +458,16 @@
       var habis = p.stok !== null && p.stok <= 0;
       var foto = fotoProduk(p);
       if (habis) foto.appendChild(el('span', { class: 'lencana', text: 'Habis' }));
-      else if (p.stok !== null && p.stok <= 5) foto.appendChild(el('span', { class: 'lencana', text: 'Sisa ' + p.stok }));
+      var stok = p.stok === null ? { teks: 'Stok tersedia', kelas: '' }
+        : (habis ? { teks: 'Stok habis', kelas: ' habis' }
+        : { teks: 'Stok ' + p.stok.toLocaleString('id-ID') + (p.stok <= 5 ? ', hampir habis' : ''), kelas: p.stok <= 5 ? ' menipis' : '' });
       var kartu = el('article', { class: 'produk' + (habis ? ' habis' : '') },
         el('div', { class: 'foto-wadah' },
           el('button', { type: 'button', class: 'produk-buka', 'aria-label': 'Lihat ' + p.nama, onclick: function () { bukaDetail(p); } }, foto),
           el('div', { class: 'aksi-foto' }, kontrolJumlah(p))),
         el('h3', { class: 'produk-nama', text: p.nama }),
         el('p', { class: 'produk-harga', text: rp(p.harga) }),
+        el('p', { class: 'produk-stok' + stok.kelas, text: stok.teks }),
         p.varian.length ? el('p', { class: 'produk-sub', text: p.varian.length + ' pilihan' }) : null
       );
       k.appendChild(kartu);
@@ -521,7 +527,7 @@
       el('h2', { id: 'detailNama', text: p.nama }),
       el('p', { class: 'detail-harga', text: rp(p.harga) }),
       p.deskripsi ? el('p', { class: 'detail-desk', text: p.deskripsi }) : null,
-      p.stok !== null && !habis ? el('p', { class: 'produk-sub', text: 'Stok tersedia: ' + p.stok }) : null,
+      el('p', { class: 'produk-sub', text: p.stok === null ? 'Stok tersedia' : (habis ? 'Stok habis' : 'Stok tersedia: ' + p.stok.toLocaleString('id-ID')) }),
       pilihan,
       el('div', { class: 'baris-aksi' },
         el('div', { class: 'stepper', role: 'group', 'aria-label': 'Jumlah' },

@@ -99,7 +99,7 @@ function doPost(e) {
     apiHapusProduk: apiHapusProduk, apiUnggahFoto: apiUnggahFoto, apiSimpanSetelan: apiSimpanSetelan,
     apiGantiPassword: apiGantiPassword, apiAkunDaftar: apiAkunDaftar, apiAkunTambah: apiAkunTambah,
     apiAkunUbah: apiAkunUbah, apiAkunHapus: apiAkunHapus, apiEksporExcel: apiEksporExcel,
-    apiEksporOtomatis: apiEksporOtomatis
+    apiEksporOtomatis: apiEksporOtomatis, apiMintaReset: apiMintaReset, apiAkunHapusPermintaan: apiAkunHapusPermintaan
   };
   let hasil;
   try {
@@ -251,6 +251,7 @@ function menuResetPassword() {
     aturPassword_(a, pw);
     a.aktif = true;
     simpanAkunSemua_(l);
+    hapusPermintaan_(u);
   } finally {
     lock.releaseLock();
   }
@@ -448,7 +449,8 @@ function apiAdminAwal(token) {
     setelan: bacaSetelan_(),
     produk: semuaProduk_(),
     tautan: tautan_(),
-    eksporOtomatis: eksporOtomatisAktif_()
+    eksporOtomatis: eksporOtomatisAktif_(),
+    permintaanReset: permintaanAktif_().length
   };
 }
 
@@ -762,7 +764,47 @@ function apiGantiPassword(token, lama, baru) {
 
 function apiAkunDaftar(token) {
   const saya = cekSesi_(token, 'admin');
-  return { saya: akunPublik_(saya), daftar: akunSemua_().map(akunPublik_), maksAdmin: MAKS_ADMIN };
+  return { saya: akunPublik_(saya), daftar: akunSemua_().map(akunPublik_), maksAdmin: MAKS_ADMIN,
+    permintaanReset: permintaanAktif_() };
+}
+
+/**
+ * Tombol "Lupa password" di layar masuk (tanpa token).
+ * Permintaan staff dicatat untuk admin. Jawaban selalu sama supaya tidak bisa
+ * dipakai menebak username mana yang ada.
+ */
+function apiMintaReset(username) {
+  pastikanSkema_();
+  const u = String(username || '').trim().toLowerCase();
+  if (!/^[a-z0-9._-]{3,30}$/.test(u)) throw new Error('Tulis username-mu dengan benar.');
+  const pesan = 'Permintaan terkirim. Admin akan membuat password baru dan memberikannya kepadamu. ' +
+    'Kalau kamu admin, minta pemilik Google Sheet membuat password baru lewat menu Toko Online > Reset password akun.';
+  const cache = CacheService.getScriptCache();
+  const nU = Number(cache.get('mreset_' + u) || 0), nSemua = Number(cache.get('mreset_semua') || 0);
+  if (nU >= 3 || nSemua >= 30) return { pesan: pesan };
+  cache.put('mreset_' + u, String(nU + 1), 3600);
+  cache.put('mreset_semua', String(nSemua + 1), 3600);
+  const a = akunSemua_().filter(function (x) { return x.username === u; })[0];
+  if (a && a.peran === 'staff' && a.aktif !== false) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const l = bacaPermintaan_().filter(function (r) { return r.username !== u; });
+      l.push({ username: u, waktu: Date.now() });
+      simpanPermintaan_(l.slice(-50));
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  return { pesan: pesan };
+}
+
+function apiAkunHapusPermintaan(token, username) {
+  cekSesi_(token, 'admin');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { hapusPermintaan_(String(username || '').toLowerCase()); } finally { lock.releaseLock(); }
+  return apiAkunDaftar(token);
 }
 
 function apiAkunTambah(token, d) {
@@ -793,6 +835,7 @@ function apiAkunUbah(token, id, d) {
       if (d.password) {
         if (String(d.password).length < 8) throw new Error('Password minimal 8 karakter.');
         aturPassword_(t, String(d.password));
+        hapusPermintaan_(t.username);
       }
       if (d.peran === 'admin' && t.peran !== 'admin') {
         if (l.filter(function (x) { return x.peran === 'admin'; }).length >= MAKS_ADMIN) throw new Error('Admin sudah ' + MAKS_ADMIN + ' orang (batas maksimal).');
@@ -817,6 +860,7 @@ function apiAkunHapus(token, id) {
     if (t.id === saya.id) throw new Error('Kamu tidak bisa menghapus akunmu sendiri.');
     if (t.peran === 'admin') throw new Error('Admin lain setara denganmu, jadi tidak bisa dihapus dari sini.');
     simpanAkunSemua_(l.filter(function (x) { return x.id !== id; }));
+    hapusPermintaan_(t.username);
   } finally {
     lock.releaseLock();
   }
@@ -1284,6 +1328,31 @@ function metodeAktif_(set) {
   if (yaTidak_(set.bayar_cod)) l.push('cod');
   if (yaTidak_(set.bayar_wa)) l.push('wa');
   return l.length ? l : ['wa'];
+}
+
+/* ---------- Permintaan reset password (Script Properties) ---------- */
+
+function bacaPermintaan_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('RESET_PW') || '[]'); } catch (e) { return []; }
+}
+
+function simpanPermintaan_(l) {
+  PropertiesService.getScriptProperties().setProperty('RESET_PW', JSON.stringify(l));
+}
+
+function hapusPermintaan_(username) {
+  const l = bacaPermintaan_();
+  const sisa = l.filter(function (r) { return r.username !== username; });
+  if (sisa.length !== l.length) simpanPermintaan_(sisa);
+}
+
+/** Permintaan dari staff yang masih ada & aktif, lengkap dengan id dan nama akun. */
+function permintaanAktif_() {
+  const akun = akunSemua_();
+  return bacaPermintaan_().map(function (r) {
+    const a = akun.filter(function (x) { return x.username === r.username && x.peran === 'staff'; })[0];
+    return a ? { id: a.id, username: a.username, nama: a.nama, waktu: r.waktu } : null;
+  }).filter(Boolean);
 }
 
 function produkStaff_(p) {
