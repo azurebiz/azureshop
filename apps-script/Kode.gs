@@ -95,7 +95,8 @@ function doGet() {
   const aman = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
   return HtmlService.createHtmlOutput('<div style="' + gaya + '"><h2>' + aman(set.nama_usaha) + '</h2>' +
     (url ? '<p>Toko ada di <a href="' + aman(url) + '" target="_top">' + aman(url) + '</a></p>'
-         : '<p>Mesin toko aktif. Isi link GitHub Pages di pintu belakang &gt; Pengaturan &gt; Link.</p>') + '</div>')
+         : '<p>Mesin toko aktif. Isi link GitHub Pages di pintu belakang &gt; Pengaturan &gt; Link.</p>') +
+    '<p style="color:#777;font-size:13px">Versi mesin: ' + VERSI_SKEMA + '</p></div>')
     .setTitle(set.nama_usaha);
 }
 
@@ -478,7 +479,7 @@ function apiAdminAwal(token) {
       akun: akunPublik_(a),
       setelan: { nama_usaha: bacaSetelan_().nama_usaha },
       produk: semuaProduk_().map(produkStaff_),
-      tautan: {}, eksporOtomatis: false
+      tautan: {}, eksporOtomatis: false, versiMesin: VERSI_SKEMA
     };
   }
   return {
@@ -487,7 +488,8 @@ function apiAdminAwal(token) {
     produk: semuaProduk_(),
     tautan: tautan_(),
     eksporOtomatis: eksporOtomatisAktif_(),
-    permintaanReset: permintaanAktif_().length
+    permintaanReset: permintaanAktif_().length,
+    versiMesin: VERSI_SKEMA
   };
 }
 

@@ -333,6 +333,8 @@
   .akun .aksi-akun .tombol { height: 34px; padding: 0 12px; font-size: .82rem; }
   .peran { padding: 2px 9px; border-radius: 999px; font-size: .74rem; font-weight: 700; background: var(--sorot); }
   .peran.admin { background: var(--utama-bg); color: var(--utama-tx); }
+  .pita-versi { margin-bottom: 16px; line-height: 1.5; }
+  .pita-versi b { font-weight: 800; }
   @media (prefers-color-scheme: dark) { .lencana.label { background: #4A3022; color: #F6D2B0; } }
   .baris-reset { display: flex; gap: 8px; }
   .baris-reset input { flex: 1; min-width: 0; }
@@ -396,6 +398,7 @@
   </header>
 
   <main class="wadah">
+    <div class="galat pita-versi" id="pitaVersi" role="alert" hidden></div>
     <!-- Ringkasan -->
     <section class="panel" id="panel-ringkasan" role="tabpanel" aria-labelledby="tab-ringkasan">
       <div class="filter">
@@ -746,6 +749,18 @@
     return 'gambar/logo-' + (lebar > 100 ? 384 : 96) + '.webp';
   }
   var LABEL_PRODUK = ['Andalan', 'Baru', 'Fresh Baked', 'Less Sugar', 'Pre-order'];
+  /** Versi Kode.gs yang dibutuhkan halaman ini. */
+  var VERSI_MESIN = 3;
+  function cekVersiMesin(v) {
+    var lama = !(Number(v) >= VERSI_MESIN);
+    A.mesinLama = lama;
+    var p = $('pitaVersi');
+    p.hidden = !(lama && admin());
+    if (p.hidden) return;
+    p.innerHTML = '';
+    p.appendChild(el('span', null, el('b', { text: 'Mesin toko di Apps Script masih versi lama' + (v ? ' (versi ' + v + ')' : '') + '. ' }),
+      'Instagram, Facebook, bar pengumuman, testimoni, dan label produk belum bisa disimpan. Tempel Kode.gs terbaru ke Apps Script, lalu Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy. Setelah itu muat ulang halaman ini.'));
+  }
 
   /* ================= Status ================= */
   var A = {
@@ -850,6 +865,7 @@
       SEMUA_TAB.forEach(function (x) { $('tab-' + x).hidden = TAB.indexOf(x) === -1; });
       $('btnTambahProduk').hidden = !admin();
       tandaReset(d.permintaanReset || 0);
+      cekVersiMesin(d.versiMesin);
       if (admin()) isiSetelan();
       renderProduk();
       pilihTab(TAB.indexOf(A.tab) > -1 ? A.tab : TAB[0]);
@@ -1878,6 +1894,10 @@
     if (!$('sQris').checked && !$('sTransfer').checked && !$('sCod').checked && !$('sBayarWa').checked) { g.textContent = 'Pilih minimal satu cara bayar.'; g.hidden = false; return; }
     if ($('sQris').checked && !$('sQrisUrl').value.trim()) { g.textContent = 'Unggah gambar QRIS dulu, atau matikan pilihan QRIS.'; g.hidden = false; return; }
     if ($('sTransfer').checked && !$('sRekening').value.trim()) { g.textContent = 'Isi rekening tujuan, atau matikan pilihan transfer bank.'; g.hidden = false; return; }
+    if (A.mesinLama && ($('sIg').value.trim() || $('sFb').value.trim() || $('sPengumuman').value.trim())) {
+      g.textContent = 'Instagram, Facebook, dan bar pengumuman tidak akan tersimpan karena mesin toko di Apps Script masih versi lama. Perbarui Kode.gs dulu (lihat pesan merah di atas).';
+      g.hidden = false; window.scrollTo(0, 0); return;
+    }
     var selesai = sibuk($('btnSimpanSetelan'), 'Menyimpan…');
     apiA('apiSimpanSetelan', {
       nama_usaha: $('sNama').value, no_whatsapp: $('sWa').value, tagline: $('sTagline').value, deskripsi: $('sDeskripsi').value,
