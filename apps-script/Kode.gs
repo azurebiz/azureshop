@@ -1,0 +1,1480 @@
+/**
+ * =====================================================================
+ *  AZURE SHOP — mesin toko online (Google Apps Script)
+ * ---------------------------------------------------------------------
+ *  File ini satu-satunya kode di Apps Script. Halaman toko dan pintu
+ *  belakang ada di GitHub Pages (index.html & admin.html) dan memanggil
+ *  skrip ini lewat doPost (JSON). Semua data tersimpan di Google Sheet
+ *  tempat skrip ini dipasang.
+ *
+ *  Pemasangan pertama:
+ *   1. Pilih fungsi `setup` di bilah atas, klik Run, beri izin.
+ *   2. Catat username & password admin di Execution log.
+ *   3. Deploy > New deployment > Web app
+ *      (Execute as: Me, Who has access: Anyone), salin URL /exec.
+ *   4. Tempel URL /exec itu ke config.js di repository GitHub.
+ * =====================================================================
+ */
+
+const TZ = 'Asia/Jakarta';
+const SHEET = {
+  PRODUK: 'Produk',
+  PESANAN: 'Pesanan',
+  DETAIL: 'Detail Pesanan',
+  SETELAN: 'Pengaturan',
+  LAPORAN: 'Laporan'
+};
+const KOLOM = {
+  PRODUK: ['ID', 'Nama', 'Kategori', 'Harga Jual', 'Biaya Produksi', 'Stok', 'Varian', 'Gambar',
+    'Deskripsi', 'Aktif', 'Rincian Biaya', 'Urutan', 'Diperbarui'],
+  PESANAN: ['ID Pesanan', 'Waktu', 'Nama Pembeli', 'No. WhatsApp', 'Cara Terima', 'Alamat', 'Catatan',
+    'Jumlah Item', 'Total Penjualan', 'Total Biaya Produksi', 'Laba Kotor', 'Status', 'Diperbarui',
+    'Metode Bayar', 'Status Bayar', 'Waktu Bayar', 'Diperbarui Oleh'],
+  DETAIL: ['ID Pesanan', 'Waktu', 'ID Produk', 'Nama Produk', 'Varian', 'Jumlah', 'Harga Satuan',
+    'Biaya Satuan', 'Subtotal Penjualan', 'Subtotal Biaya', 'Laba', 'Status'],
+  SETELAN: ['Kunci', 'Nilai', 'Keterangan']
+};
+const SETELAN_AWAL = [
+  ['nama_usaha', 'Azure Shop', 'Nama toko yang tampil di halaman pembeli'],
+  ['tagline', 'Tulis satu kalimat singkat tentang usahamu', 'Kalimat di bawah nama toko'],
+  ['deskripsi', '', 'Keterangan tambahan (opsional)'],
+  ['no_whatsapp', '', 'Nomor WhatsApp penjual, contoh 081234567890'],
+  ['alamat', '', 'Alamat atau area layanan (opsional)'],
+  ['jam_buka', '', 'Contoh: Senin–Sabtu, 08.00–17.00 (opsional)'],
+  ['warna_utama', '#E8A317', 'Warna tombol & aksen, format #RRGGBB'],
+  ['logo_url', '', 'Link gambar logo (opsional)'],
+  ['catatan_checkout', 'Ongkos kirim dan cara bayar dikonfirmasi lewat WhatsApp.', 'Catatan di nota pesanan'],
+  ['opsi_diantar', 'YA', 'Pembeli bisa pilih "Diantar" (YA/TIDAK)'],
+  ['opsi_ambil', 'YA', 'Pembeli bisa pilih "Ambil sendiri" (YA/TIDAK)'],
+  ['toko_buka', 'YA', 'Toko menerima pesanan (YA/TIDAK)'],
+  ['pesan_tutup', 'Toko sedang tutup. Silakan kembali lagi nanti.', 'Pesan saat toko tutup'],
+  ['bayar_qris', 'TIDAK', 'Pembeli bisa bayar dengan QRIS (YA/TIDAK)'],
+  ['qris_url', '', 'Link gambar QRIS (unggah dari pintu belakang > Pengaturan)'],
+  ['bayar_transfer', 'TIDAK', 'Pembeli bisa transfer bank (YA/TIDAK)'],
+  ['rekening', '', 'Rekening tujuan, contoh: BCA 1234567890 a.n. Nama'],
+  ['bayar_cod', 'YA', 'Pembeli bisa bayar di tempat (YA/TIDAK)'],
+  ['bayar_wa', 'YA', 'Pembeli bisa sepakati cara bayar lewat WhatsApp (YA/TIDAK)'],
+  ['url_publik', 'https://azurebiz.github.io/azureshop/', 'Link toko di GitHub Pages']
+];
+const KUNCI_SETELAN = SETELAN_AWAL.map(function (r) { return r[0]; });
+const STATUS_PESANAN = ['Baru', 'Diproses', 'Dikirim', 'Selesai', 'Batal'];
+const STATUS_BAYAR = ['Belum bayar', 'Lunas'];
+const METODE_BAYAR = { qris: 'QRIS', transfer: 'Transfer bank', cod: 'Bayar di tempat', wa: 'Konfirmasi via WhatsApp' };
+const MAKS_ADMIN = 2;
+const VERSI_SKEMA = '1';
+const SESI_DETIK = 6 * 60 * 60;
+const FORMAT_RP = '"Rp"#,##0';
+
+/* =====================================================================
+ *  PINTU WEB
+ * ===================================================================== */
+
+/** Link /exec dibuka langsung di browser: arahkan ke halaman toko di GitHub Pages. */
+function doGet() {
+  const props = PropertiesService.getScriptProperties();
+  const gaya = 'font-family:system-ui,sans-serif;padding:32px;max-width:560px;line-height:1.5';
+  if (!props.getProperty('SS_ID')) {
+    return HtmlService.createHtmlOutput('<div style="' + gaya + '"><h2>Toko belum disiapkan</h2>' +
+      '<p>Pemilik toko: buka editor Apps Script, pilih fungsi <b>setup</b>, lalu klik <b>Run</b>.</p></div>');
+  }
+  const set = bacaSetelan_();
+  const url = String(set.url_publik || '');
+  const aman = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+  return HtmlService.createHtmlOutput('<div style="' + gaya + '"><h2>' + aman(set.nama_usaha) + '</h2>' +
+    (url ? '<p>Toko ada di <a href="' + aman(url) + '" target="_top">' + aman(url) + '</a></p>'
+         : '<p>Mesin toko aktif. Isi link GitHub Pages di pintu belakang &gt; Pengaturan &gt; Link.</p>') + '</div>')
+    .setTitle(set.nama_usaha);
+}
+
+/**
+ * Pintu API untuk halaman yang dihosting di luar Google (mis. GitHub Pages).
+ * Halaman mengirim POST berisi teks JSON {fn, args}; jawaban berupa JSON {ok, data | error}.
+ * Hanya fungsi di daftar ini yang bisa dipanggil; fitur admin tetap wajib token.
+ */
+function doPost(e) {
+  const API = {
+    apiToko: apiToko, apiBuatPesanan: apiBuatPesanan, apiLogin: apiLogin, apiLogout: apiLogout,
+    apiAdminAwal: apiAdminAwal, apiStatistik: apiStatistik, apiPesanan: apiPesanan, apiUbahStatus: apiUbahStatus,
+    apiUbahBayar: apiUbahBayar, apiUbahStokAktif: apiUbahStokAktif, apiSimpanProduk: apiSimpanProduk,
+    apiHapusProduk: apiHapusProduk, apiUnggahFoto: apiUnggahFoto, apiSimpanSetelan: apiSimpanSetelan,
+    apiGantiPassword: apiGantiPassword, apiAkunDaftar: apiAkunDaftar, apiAkunTambah: apiAkunTambah,
+    apiAkunUbah: apiAkunUbah, apiAkunHapus: apiAkunHapus, apiEksporExcel: apiEksporExcel,
+    apiEksporOtomatis: apiEksporOtomatis
+  };
+  let hasil;
+  try {
+    if (!PropertiesService.getScriptProperties().getProperty('SS_ID')) throw new Error('Toko belum disiapkan. Pemilik: jalankan setup di Apps Script.');
+    const isi = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const fn = String(isi.fn || '');
+    if (!Object.prototype.hasOwnProperty.call(API, fn)) throw new Error('Perintah tidak dikenal.');
+    const args = Array.isArray(isi.args) ? isi.args.slice(0, 5) : [];
+    hasil = { ok: true, data: API[fn].apply(null, args) };
+  } catch (err) {
+    hasil = { ok: false, error: String((err && err.message) || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(hasil)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* =====================================================================
+ *  SETUP & MENU DI GOOGLE SHEET
+ * ===================================================================== */
+
+function setup() {
+  if (!Session.getActiveUser().getEmail()) {
+    throw new Error('setup hanya bisa dijalankan pemilik dari editor Apps Script.');
+  }
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('Skrip ini harus dibuat dari Google Sheet: Ekstensi > Apps Script.');
+  }
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('SS_ID', ss.getId());
+  ss.setSpreadsheetTimeZone(TZ);
+
+  const shProduk = siapkanSheet_(ss, SHEET.PRODUK, KOLOM.PRODUK);
+  const shPesanan = siapkanSheet_(ss, SHEET.PESANAN, KOLOM.PESANAN);
+  const shDetail = siapkanSheet_(ss, SHEET.DETAIL, KOLOM.DETAIL);
+  const shSetelan = siapkanSheet_(ss, SHEET.SETELAN, KOLOM.SETELAN);
+
+  // Format kolom
+  formatKolom_(shProduk, KOLOM.PRODUK, ['ID', 'Varian', 'Rincian Biaya'], '@');
+  formatKolom_(shProduk, KOLOM.PRODUK, ['Harga Jual', 'Biaya Produksi'], FORMAT_RP);
+  formatKolom_(shPesanan, KOLOM.PESANAN, ['ID Pesanan', 'No. WhatsApp'], '@');
+  formatKolom_(shPesanan, KOLOM.PESANAN, ['Total Penjualan', 'Total Biaya Produksi', 'Laba Kotor'], FORMAT_RP);
+  formatKolom_(shPesanan, KOLOM.PESANAN, ['Waktu', 'Diperbarui'], 'dd/mm/yyyy hh:mm');
+  formatKolom_(shDetail, KOLOM.DETAIL, ['ID Pesanan', 'ID Produk'], '@');
+  formatKolom_(shDetail, KOLOM.DETAIL, ['Harga Satuan', 'Biaya Satuan', 'Subtotal Penjualan', 'Subtotal Biaya', 'Laba'], FORMAT_RP);
+  formatKolom_(shDetail, KOLOM.DETAIL, ['Waktu'], 'dd/mm/yyyy hh:mm');
+  formatKolom_(shProduk, KOLOM.PRODUK, ['Diperbarui'], 'dd/mm/yyyy hh:mm');
+  formatKolom_(shSetelan, KOLOM.SETELAN, ['Nilai'], '@');
+
+  const kolAktif = KOLOM.PRODUK.indexOf('Aktif') + 1;
+  shProduk.getRange(2, kolAktif, shProduk.getMaxRows() - 1, 1).insertCheckboxes();
+  const kolStatus = KOLOM.PESANAN.indexOf('Status') + 1;
+  shPesanan.getRange(2, kolStatus, shPesanan.getMaxRows() - 1, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(STATUS_PESANAN, true).setAllowInvalid(false).build());
+
+  tambahKunciSetelan_(shSetelan);
+  shSetelan.setColumnWidth(1, 160).setColumnWidth(2, 320).setColumnWidth(3, 320);
+
+  // Produk contoh bila masih kosong
+  if (shProduk.getLastRow() < 2) {
+    const kini = new Date();
+    const contoh = [
+      ['Produk contoh A', 'Kategori 1', 15000, 9000, 20, 'Original, Pedas', 'Ubah atau hapus produk ini di pintu belakang.', 'Bahan baku: 6500; Kemasan: 1500; Tenaga: 1000'],
+      ['Produk contoh B', 'Kategori 1', 25000, 14000, '', '', 'Stok kosong berarti tidak dibatasi.', ''],
+      ['Produk contoh C', 'Kategori 2', 40000, 26000, 5, '', '', '']
+    ];
+    contoh.forEach(function (c, i) {
+      const o = {
+        'ID': buatIdProduk_(), 'Nama': c[0], 'Kategori': c[1], 'Harga Jual': c[2], 'Biaya Produksi': c[3],
+        'Stok': c[4], 'Varian': c[5], 'Gambar': '', 'Deskripsi': c[6], 'Aktif': true,
+        'Rincian Biaya': c[7], 'Urutan': i + 1, 'Diperbarui': kini
+      };
+      shProduk.appendRow(KOLOM.PRODUK.map(function (k) { return o[k]; }));
+    });
+  }
+
+  // Hapus lembar bawaan yang kosong
+  ss.getSheets().forEach(function (sh) {
+    const n = sh.getName();
+    if (/^(Sheet1|Lembar1|Lembar 1)$/i.test(n) && sh.getLastRow() === 0 && ss.getSheets().length > 1) {
+      ss.deleteSheet(sh);
+    }
+  });
+
+  folderFoto_();
+  folderEkspor_();
+
+  pastikanSkema_(true);
+  let pesan = 'Setup selesai. Data toko ada di Google Sheet "' + ss.getName() + '".';
+  if (!akunSemua_().length) {
+    const pw = buatPassword_();
+    buatAkun_({ nama: 'Admin', username: 'admin', peran: 'admin', password: pw });
+    pesan += '\n\nAKUN ADMIN AWAL\nUsername: admin\nPassword: ' + pw +
+      '\nCatat, lalu ganti di pintu belakang > Akun.';
+  } else {
+    pesan += '\n\nAkun yang ada: ' + akunSemua_().map(function (a) { return a.username + ' (' + a.peran + ')'; }).join(', ') +
+      '. Password tidak diubah.';
+  }
+  pesan += '\n\nLangkah berikutnya: Deploy > New deployment > Web app ' +
+    '(Execute as: Me, Who has access: Anyone), lalu tempel URL /exec ke config.js di GitHub.';
+  Logger.log(pesan);
+  try { SpreadsheetApp.getUi().alert('Toko Online', pesan, SpreadsheetApp.getUi().ButtonSet.OK); } catch (err) { /* dijalankan dari editor */ }
+  return pesan;
+}
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Toko Online')
+    .addItem('Tampilkan link toko & pintu belakang', 'menuLink')
+    .addItem('Ekspor ke Excel sekarang', 'menuEkspor')
+    .addSeparator()
+    .addItem('Reset password akun', 'menuResetPassword')
+    .addItem('Hapus akun', 'menuHapusAkun')
+    .addItem('Perbaiki struktur sheet (setup)', 'setup')
+    .addToUi();
+}
+
+function menuLink() {
+  const ui = SpreadsheetApp.getUi(); // hanya bisa dari Google Sheet
+  const t = tautan_();
+  ui.alert('Link toko',
+    'Toko (bagikan ke pembeli):\n' + (t.toko || '-') +
+    '\n\nPintu belakang (admin & staff):\n' + (t.admin || '-') +
+    '\n\nLink mesin untuk config.js di GitHub:\n' + (t.api || 'Belum ada. Deploy > New deployment > Web app.'),
+    ui.ButtonSet.OK);
+}
+
+function menuEkspor() {
+  const ui = SpreadsheetApp.getUi();
+  const hasil = eksporExcel_();
+  ui.alert('Ekspor selesai', 'File "' + hasil.nama + '" tersimpan di folder Ekspor Excel.\n\n' + hasil.url, ui.ButtonSet.OK);
+}
+
+/** Menu Google Sheet: hanya pemilik Sheet yang bisa memakainya, jadi berlaku untuk semua akun termasuk admin. */
+function menuResetPassword() {
+  const ui = SpreadsheetApp.getUi(); // pengaman: gagal bila dipanggil dari web
+  pastikanSkema_();
+  const daftar = akunSemua_();
+  const r = ui.prompt('Reset password akun', 'Ketik username akun yang password-nya dibuat baru.\nAkun yang ada: ' +
+    daftar.map(function (a) { return a.username + ' (' + a.peran + ')'; }).join(', '), ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const u = String(r.getResponseText() || '').trim().toLowerCase();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  let pw;
+  try {
+    const l = akunSemua_();
+    const a = l.filter(function (x) { return x.username === u; })[0];
+    if (!a) { ui.alert('Username "' + u + '" tidak ditemukan.'); return; }
+    pw = buatPassword_();
+    aturPassword_(a, pw);
+    a.aktif = true;
+    simpanAkunSemua_(l);
+  } finally {
+    lock.releaseLock();
+  }
+  const cache = CacheService.getScriptCache();
+  cache.remove('gagal_' + u); cache.remove('gagal_semua');
+  ui.alert('Password baru untuk ' + u, pw + '\n\nSesi lama akun ini otomatis keluar.', ui.ButtonSet.OK);
+}
+
+function menuHapusAkun() {
+  const ui = SpreadsheetApp.getUi();
+  pastikanSkema_();
+  const daftar = akunSemua_();
+  const r = ui.prompt('Hapus akun', 'Ketik username akun yang ingin dihapus.\nAkun yang ada: ' +
+    daftar.map(function (a) { return a.username + ' (' + a.peran + ')'; }).join(', '), ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const u = String(r.getResponseText() || '').trim().toLowerCase();
+  const a = daftar.filter(function (x) { return x.username === u; })[0];
+  if (!a) { ui.alert('Username "' + u + '" tidak ditemukan.'); return; }
+  if (a.peran === 'admin' && daftar.filter(function (x) { return x.peran === 'admin'; }).length <= 1) {
+    ui.alert('Ini satu-satunya admin, jadi tidak bisa dihapus. Buat password baru saja lewat menu Reset password akun.');
+    return;
+  }
+  if (ui.alert('Hapus akun ' + u + '?', 'Akun ini tidak bisa masuk lagi. Riwayat pesanan tetap tersimpan.', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    simpanAkunSemua_(akunSemua_().filter(function (x) { return x.username !== u; }));
+  } finally {
+    lock.releaseLock();
+  }
+  ui.alert('Akun ' + u + ' dihapus.');
+}
+
+/* =====================================================================
+ *  API TAMPILAN PEMBELI
+ * ===================================================================== */
+
+function apiToko() {
+  pastikanSkema_();
+  return dataToko_();
+}
+
+function apiBuatPesanan(p) {
+  p = p || {};
+  if (p.situs) throw new Error('Pesanan tidak bisa diproses.'); // jebakan bot
+  pastikanSkema_();
+  const set = bacaSetelan_();
+  if (!yaTidak_(set.toko_buka)) throw new Error(set.pesan_tutup || 'Toko sedang tutup.');
+
+  const nama = teks_(p.nama, 80);
+  const hp = normalHp_(p.hp);
+  const cara = p.cara === 'Ambil sendiri' ? 'Ambil sendiri' : 'Diantar';
+  const alamat = teksPanjang_(p.alamat, 300);
+  const catatan = teksPanjang_(p.catatan, 300);
+  if (!nama) throw new Error('Nama pemesan wajib diisi.');
+  if (!hp) throw new Error('Nomor WhatsApp belum benar. Contoh: 081234567890.');
+  if (cara === 'Diantar' && !yaTidak_(set.opsi_diantar)) throw new Error('Toko tidak melayani pengantaran.');
+  if (cara === 'Ambil sendiri' && !yaTidak_(set.opsi_ambil)) throw new Error('Toko tidak melayani ambil sendiri.');
+  if (cara === 'Diantar' && !alamat) throw new Error('Alamat pengantaran wajib diisi.');
+  const items = Array.isArray(p.items) ? p.items.slice(0, 50) : [];
+  if (!items.length) throw new Error('Nota masih kosong.');
+  const bayar = metodeAktif_(set).indexOf(p.bayar) > -1 ? p.bayar : null;
+  if (!bayar) throw new Error('Pilih cara bayar.');
+
+  batasLaju_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  let id, waktu, baris, total;
+  try {
+    const tab = bacaTabel_(SHEET.PRODUK);
+    const peta = {};
+    tab.rows.forEach(function (r, i) {
+      const pr = produkDariBaris_(keObjek_(tab.header, r));
+      pr._baris = tab.nomor[i];
+      peta[pr.id] = pr;
+    });
+
+    baris = [];
+    const pakai = {};
+    items.forEach(function (it) {
+      const pr = peta[String(it && it.id)];
+      if (!pr || !pr.aktif) throw new Error('Ada produk yang sudah tidak tersedia. Muat ulang halaman, lalu cek notamu.');
+      const qty = Math.floor(Number(it.qty));
+      if (!(qty >= 1 && qty <= 999)) throw new Error('Jumlah ' + pr.nama + ' tidak valid.');
+      let varian = teks_(it.varian, 40);
+      if (pr.varian.length) {
+        if (pr.varian.indexOf(varian) === -1) throw new Error('Pilih varian untuk ' + pr.nama + '.');
+      } else {
+        varian = '';
+      }
+      pakai[pr.id] = (pakai[pr.id] || 0) + qty;
+      baris.push({ pr: pr, qty: qty, varian: varian });
+    });
+
+    Object.keys(pakai).forEach(function (pid) {
+      const pr = peta[pid];
+      if (pr.stok !== null && pakai[pid] > pr.stok) {
+        throw new Error(pr.stok <= 0 ? pr.nama + ' sudah habis.' : 'Stok ' + pr.nama + ' tinggal ' + pr.stok + '.');
+      }
+    });
+
+    // Kurangi stok
+    const kolStok = tab.header.indexOf('Stok') + 1;
+    Object.keys(pakai).forEach(function (pid) {
+      const pr = peta[pid];
+      if (pr.stok !== null) tab.sh.getRange(pr._baris, kolStok).setValue(pr.stok - pakai[pid]);
+    });
+
+    id = buatIdPesanan_();
+    waktu = new Date();
+    total = { jual: 0, biaya: 0, item: 0 };
+    const detail = bacaHeader_(SHEET.DETAIL);
+    const rowsDetail = baris.map(function (b) {
+      const jual = b.qty * b.pr.harga, biaya = b.qty * b.pr.biaya;
+      total.jual += jual; total.biaya += biaya; total.item += b.qty;
+      return keBaris_(detail.header, {
+        'ID Pesanan': id, 'Waktu': waktu, 'ID Produk': b.pr.id, 'Nama Produk': aman_(b.pr.nama),
+        'Varian': aman_(b.varian), 'Jumlah': b.qty, 'Harga Satuan': b.pr.harga, 'Biaya Satuan': b.pr.biaya,
+        'Subtotal Penjualan': jual, 'Subtotal Biaya': biaya, 'Laba': jual - biaya, 'Status': 'Baru'
+      });
+    });
+    detail.sh.getRange(detail.sh.getLastRow() + 1, 1, rowsDetail.length, detail.header.length).setValues(rowsDetail);
+
+    const pes = bacaHeader_(SHEET.PESANAN);
+    pes.sh.appendRow(keBaris_(pes.header, {
+      'ID Pesanan': id, 'Waktu': waktu, 'Nama Pembeli': aman_(nama), 'No. WhatsApp': hp, 'Cara Terima': cara,
+      'Alamat': aman_(cara === 'Diantar' ? alamat : ''), 'Catatan': aman_(catatan), 'Jumlah Item': total.item,
+      'Total Penjualan': total.jual, 'Total Biaya Produksi': total.biaya, 'Laba Kotor': total.jual - total.biaya,
+      'Status': 'Baru', 'Diperbarui': waktu, 'Metode Bayar': METODE_BAYAR[bayar], 'Status Bayar': 'Belum bayar'
+    }));
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+
+  const teksWa = pesanWa_(set, id, baris, total.jual, { nama: nama, cara: cara, alamat: alamat, catatan: catatan, bayar: bayar });
+  const noPenjual = normalHp_(set.no_whatsapp);
+  return {
+    idPesanan: id,
+    total: total.jual,
+    bayar: {
+      kode: bayar, label: METODE_BAYAR[bayar],
+      qrisUrl: bayar === 'qris' ? set.qris_url : '',
+      rekening: bayar === 'transfer' ? set.rekening : ''
+    },
+    pesanWa: teksWa,
+    waUrl: noPenjual ? 'https://wa.me/' + noPenjual + '?text=' + encodeURIComponent(teksWa) : null
+  };
+}
+
+/* =====================================================================
+ *  API PINTU BELAKANG (wajib token)
+ * ===================================================================== */
+
+function apiLogin(username, password) {
+  pastikanSkema_();
+  const u = String(username || '').trim().toLowerCase();
+  const cache = CacheService.getScriptCache();
+  const gagal = Number(cache.get('gagal_' + u) || 0), semua = Number(cache.get('gagal_semua') || 0);
+  if (gagal >= 8 || semua >= 60) {
+    throw new Error('Terlalu banyak percobaan. Coba lagi 15 menit lagi, atau minta pemilik Google Sheet membuat password baru (menu Toko Online).');
+  }
+  const a = akunSemua_().filter(function (x) { return x.username === u; })[0];
+  if (!a || hashPassword_(String(password || ''), a.salt) !== a.hash) {
+    cache.put('gagal_' + u, String(gagal + 1), 900);
+    cache.put('gagal_semua', String(semua + 1), 900);
+    Utilities.sleep(700);
+    throw new Error('Username atau password salah.');
+  }
+  if (a.aktif === false) throw new Error('Akun ini dinonaktifkan admin.');
+  cache.remove('gagal_' + u);
+  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  cache.put('sesi_' + token, JSON.stringify({ id: a.id, v: a.versi }), SESI_DETIK);
+  ubahAkun_(a.id, function (x) { x.terakhirMasuk = Date.now(); }, true);
+  return { token: token, akun: akunPublik_(a) };
+}
+
+function apiLogout(token) {
+  if (token) CacheService.getScriptCache().remove('sesi_' + token);
+  return true;
+}
+
+function apiAdminAwal(token) {
+  const a = cekSesi_(token);
+  if (a.peran !== 'admin') {
+    return {
+      akun: akunPublik_(a),
+      setelan: { nama_usaha: bacaSetelan_().nama_usaha },
+      produk: semuaProduk_().map(produkStaff_),
+      tautan: {}, eksporOtomatis: false
+    };
+  }
+  return {
+    akun: akunPublik_(a),
+    setelan: bacaSetelan_(),
+    produk: semuaProduk_(),
+    tautan: tautan_(),
+    eksporOtomatis: eksporOtomatisAktif_()
+  };
+}
+
+function apiStatistik(token, opsi) {
+  cekSesi_(token, 'admin');
+  opsi = opsi || {};
+  const hasil = statistikDenganBanding_(bacaPesanan_(), {
+    dari: polaTgl_(opsi.dari), sampai: polaTgl_(opsi.sampai), basis: opsi.basis
+  });
+  hasil.produk = semuaProduk_();
+  return hasil;
+}
+
+function apiPesanan(token, opsi) {
+  const a = cekSesi_(token);
+  opsi = opsi || {};
+  const semua = bacaPesanan_();
+  const jumlah = { Semua: semua.length };
+  STATUS_PESANAN.concat(STATUS_BAYAR).forEach(function (s) { jumlah[s] = 0; });
+  semua.forEach(function (o) {
+    jumlah[o.status] = (jumlah[o.status] || 0) + 1;
+    if (o.status !== 'Batal') jumlah[o.bayar] = (jumlah[o.bayar] || 0) + 1;
+  });
+  const status = STATUS_PESANAN.indexOf(opsi.status) > -1 ? opsi.status : null;
+  const bayar = STATUS_BAYAR.indexOf(opsi.bayar) > -1 ? opsi.bayar : null;
+  let daftar = semua.filter(function (o) {
+    return (!status || o.status === status) && (!bayar || (o.bayar === bayar && o.status !== 'Batal'));
+  }).slice(0, 300);
+  if (a.peran !== 'admin') {
+    // Staff tidak melihat biaya produksi & laba
+    daftar = daftar.map(function (o) {
+      const c = JSON.parse(JSON.stringify(o));
+      delete c.biaya; delete c.laba;
+      c.items.forEach(function (it) { delete it.biaya; });
+      return c;
+    });
+  }
+  return { daftar: daftar, jumlah: jumlah };
+}
+
+function apiUbahStatus(token, idPesanan, statusBaru) {
+  const akun = cekSesi_(token);
+  if (STATUS_PESANAN.indexOf(statusBaru) === -1) throw new Error('Status tidak dikenal.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const pes = bacaTabel_(SHEET.PESANAN);
+    const iId = pes.header.indexOf('ID Pesanan'), iSt = pes.header.indexOf('Status'), iUp = pes.header.indexOf('Diperbarui'),
+      iOleh = pes.header.indexOf('Diperbarui Oleh');
+    let baris = -1, lama = null;
+    pes.rows.forEach(function (r, i) { if (String(r[iId]) === String(idPesanan)) { baris = pes.nomor[i]; lama = String(r[iSt] || 'Baru'); } });
+    if (baris < 0) throw new Error('Pesanan tidak ditemukan.');
+    if (lama === statusBaru) return { id: idPesanan, status: statusBaru };
+
+    const det = bacaTabel_(SHEET.DETAIL);
+    const dId = det.header.indexOf('ID Pesanan'), dPr = det.header.indexOf('ID Produk'),
+      dQty = det.header.indexOf('Jumlah'), dSt = det.header.indexOf('Status');
+    const perProduk = {}, barisDetail = [];
+    det.rows.forEach(function (r, i) {
+      if (String(r[dId]) === String(idPesanan)) {
+        barisDetail.push(det.nomor[i]);
+        perProduk[String(r[dPr])] = (perProduk[String(r[dPr])] || 0) + angka_(r[dQty]);
+      }
+    });
+
+    // Sesuaikan stok saat dibatalkan / batal dibatalkan
+    let arah = 0;
+    if (statusBaru === 'Batal' && lama !== 'Batal') arah = 1;   // kembalikan stok
+    if (lama === 'Batal' && statusBaru !== 'Batal') arah = -1;  // ambil stok lagi
+    if (arah !== 0) {
+      const tab = bacaTabel_(SHEET.PRODUK);
+      const iPid = tab.header.indexOf('ID'), iStok = tab.header.indexOf('Stok'), iNama = tab.header.indexOf('Nama');
+      const ubah = [];
+      tab.rows.forEach(function (r, i) {
+        const pid = String(r[iPid]);
+        if (perProduk[pid] && r[iStok] !== '' && r[iStok] !== null) {
+          const baru = angka_(r[iStok]) + arah * perProduk[pid];
+          if (baru < 0) throw new Error('Stok ' + r[iNama] + ' tidak cukup untuk mengaktifkan pesanan ini lagi.');
+          ubah.push([tab.nomor[i], baru]);
+        }
+      });
+      ubah.forEach(function (u) { tab.sh.getRange(u[0], iStok + 1).setValue(u[1]); });
+    }
+
+    pes.sh.getRange(baris, iSt + 1).setValue(statusBaru);
+    if (iUp > -1) pes.sh.getRange(baris, iUp + 1).setValue(new Date());
+    if (iOleh > -1) pes.sh.getRange(baris, iOleh + 1).setValue(akun.username);
+    barisDetail.forEach(function (b) { det.sh.getRange(b, dSt + 1).setValue(statusBaru); });
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return { id: idPesanan, status: statusBaru, oleh: akun.username };
+}
+
+/** Khusus admin: tandai pesanan Lunas / Belum bayar. */
+function apiUbahBayar(token, idPesanan, statusBayar) {
+  const akun = cekSesi_(token, 'admin');
+  if (STATUS_BAYAR.indexOf(statusBayar) === -1) throw new Error('Status bayar tidak dikenal.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const pes = bacaTabel_(SHEET.PESANAN);
+    const h = pes.header;
+    const iId = h.indexOf('ID Pesanan');
+    let baris = -1;
+    pes.rows.forEach(function (r, i) { if (String(r[iId]) === String(idPesanan)) baris = pes.nomor[i]; });
+    if (baris < 0) throw new Error('Pesanan tidak ditemukan.');
+    const kini = new Date();
+    const tulis = function (kol, nilai) { const i = h.indexOf(kol); if (i > -1) pes.sh.getRange(baris, i + 1).setValue(nilai); };
+    tulis('Status Bayar', statusBayar);
+    tulis('Waktu Bayar', statusBayar === 'Lunas' ? kini : '');
+    tulis('Diperbarui', kini);
+    tulis('Diperbarui Oleh', akun.username);
+    SpreadsheetApp.flush();
+    return { id: idPesanan, bayar: statusBayar, waktuBayar: statusBayar === 'Lunas' ? kini.getTime() : null, oleh: akun.username };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Admin & staff: ubah stok dan/atau tampil di toko. */
+function apiUbahStokAktif(token, id, d) {
+  const akun = cekSesi_(token);
+  d = d || {};
+  let stok;
+  if ('stok' in d) {
+    stok = (d.stok === '' || d.stok === null) ? '' : Math.floor(Number(d.stok));
+    if (stok !== '' && !(stok >= 0 && stok <= 1000000)) throw new Error('Stok harus angka 0 atau lebih, atau dikosongkan.');
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const tab = bacaTabel_(SHEET.PRODUK);
+    const h = tab.header, iId = h.indexOf('ID');
+    let i = -1;
+    tab.rows.forEach(function (r, j) { if (String(r[iId]) === String(id)) i = j; });
+    if (i < 0) throw new Error('Produk tidak ditemukan.');
+    const baris = tab.nomor[i];
+    if ('stok' in d) tab.sh.getRange(baris, h.indexOf('Stok') + 1).setValue(stok);
+    if ('aktif' in d) tab.sh.getRange(baris, h.indexOf('Aktif') + 1).setValue(d.aktif === true);
+    tab.sh.getRange(baris, h.indexOf('Diperbarui') + 1).setValue(new Date());
+    SpreadsheetApp.flush();
+    const p = semuaProduk_().filter(function (x) { return x.id === String(id); })[0];
+    return akun.peran === 'admin' ? p : produkStaff_(p);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiSimpanProduk(token, p) {
+  cekSesi_(token, 'admin');
+  p = p || {};
+  const nama = teks_(p.nama, 100);
+  if (!nama) throw new Error('Nama produk wajib diisi.');
+  const harga = Math.round(Number(p.harga));
+  if (!(harga >= 0)) throw new Error('Harga jual belum benar.');
+  const rincian = (Array.isArray(p.rincian) ? p.rincian : []).slice(0, 30).map(function (r) {
+    return { nama: teks_(r && r.nama, 40).replace(/[;:]/g, ' '), biaya: Math.max(0, Math.round(Number(r && r.biaya) || 0)) };
+  }).filter(function (r) { return r.nama || r.biaya; });
+  let biaya = (p.biaya === '' || p.biaya === null || p.biaya === undefined) ? 0 : Math.round(Number(p.biaya));
+  if (rincian.length) biaya = rincian.reduce(function (a, r) { return a + r.biaya; }, 0);
+  if (!(biaya >= 0)) throw new Error('Biaya produksi belum benar.');
+  let stok = (p.stok === '' || p.stok === null || p.stok === undefined) ? '' : Math.floor(Number(p.stok));
+  if (stok !== '' && !(stok >= 0)) throw new Error('Stok harus angka 0 atau lebih, atau dikosongkan.');
+  const varian = (Array.isArray(p.varian) ? p.varian : String(p.varian || '').split(','))
+    .map(function (v) { return teks_(v, 40).replace(/,/g, ' '); }).filter(Boolean).slice(0, 30);
+  const gambar = teks_(p.gambar, 500);
+  if (gambar && !/^https:\/\//i.test(gambar)) throw new Error('Link gambar harus diawali https://');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const tab = bacaTabel_(SHEET.PRODUK);
+    const iId = tab.header.indexOf('ID');
+    let baris = -1;
+    if (p.id) tab.rows.forEach(function (r, i) { if (String(r[iId]) === String(p.id)) baris = tab.nomor[i]; });
+    const o = {
+      'ID': baris > 0 ? String(p.id) : buatIdProduk_(),
+      'Nama': aman_(nama),
+      'Kategori': aman_(teks_(p.kategori, 50)),
+      'Harga Jual': harga,
+      'Biaya Produksi': biaya,
+      'Stok': stok,
+      'Varian': aman_(varian.join(', ')),
+      'Gambar': gambar,
+      'Deskripsi': aman_(teksPanjang_(p.deskripsi, 1000)),
+      'Aktif': p.aktif !== false,
+      'Rincian Biaya': aman_(rincian.map(function (r) { return r.nama + ': ' + r.biaya; }).join('; ')),
+      'Urutan': Number(p.urutan) || 0,
+      'Diperbarui': new Date()
+    };
+    const row = keBaris_(tab.header, o);
+    if (baris > 0) tab.sh.getRange(baris, 1, 1, row.length).setValues([row]);
+    else tab.sh.appendRow(row);
+    SpreadsheetApp.flush();
+    return produkDariBaris_(o);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiHapusProduk(token, id) {
+  cekSesi_(token, 'admin');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const tab = bacaTabel_(SHEET.PRODUK);
+    const iId = tab.header.indexOf('ID');
+    for (let i = 0; i < tab.rows.length; i++) {
+      if (String(tab.rows[i][iId]) === String(id)) {
+        tab.sh.deleteRow(tab.nomor[i]);
+        return true;
+      }
+    }
+    throw new Error('Produk tidak ditemukan.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiUnggahFoto(token, base64, mime, namaFile) {
+  cekSesi_(token, 'admin');
+  if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) === -1) throw new Error('Format foto harus JPG, PNG, atau WEBP.');
+  const bytes = Utilities.base64Decode(String(base64 || ''));
+  if (bytes.length > 4 * 1024 * 1024) throw new Error('Foto terlalu besar (maks. 4 MB).');
+  const nama = (teks_(namaFile, 60) || 'foto') .replace(/[^\w\- .]/g, '') + '-' + Date.now();
+  const file = folderFoto_().createFile(Utilities.newBlob(bytes, mime, nama));
+  try {
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (e) {
+    throw new Error('Foto tersimpan, tetapi Google Drive menolak membagikannya secara publik. Gunakan link gambar dari tempat lain.');
+  }
+  return { url: 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1000', id: file.getId() };
+}
+
+function apiSimpanSetelan(token, s) {
+  cekSesi_(token, 'admin');
+  s = s || {};
+  const bersih = {};
+  KUNCI_SETELAN.forEach(function (k) {
+    if (!(k in s)) return;
+    let v = s[k];
+    if (/^opsi_|^toko_buka$|^bayar_/.test(k)) v = v === true || /^(ya|true|1)$/i.test(String(v)) ? 'YA' : 'TIDAK';
+    else if (k === 'warna_utama') {
+      v = String(v || '').trim();
+      if (!/^#[0-9a-f]{6}$/i.test(v)) throw new Error('Warna utama harus berformat #RRGGBB.');
+    } else if (k === 'no_whatsapp') {
+      v = String(v || '').trim();
+      if (v && !normalHp_(v)) throw new Error('Nomor WhatsApp penjual belum benar.');
+      v = v ? normalHp_(v) : '';
+    } else if (k === 'url_publik') {
+      v = teks_(v, 300);
+      if (v && !/^https:\/\/[^\s]+$/i.test(v)) throw new Error('Link toko publik harus diawali https://');
+      if (v && !/\.html$/i.test(v) && !/\/$/.test(v)) v += '/';
+    } else if (k === 'logo_url' || k === 'qris_url') {
+      v = teks_(v, 500);
+      if (v && !/^https:\/\//i.test(v)) throw new Error('Link gambar harus diawali https://');
+    } else if (k === 'nama_usaha') {
+      v = teks_(v, 60);
+      if (!v) throw new Error('Nama usaha wajib diisi.');
+    } else {
+      v = teksPanjang_(v, 500);
+    }
+    bersih[k] = v;
+  });
+  // Periksa gabungan nilai baru + nilai yang sudah tersimpan
+  const gabung = bacaSetelan_();
+  Object.keys(bersih).forEach(function (k) { gabung[k] = bersih[k]; });
+  if (!yaTidak_(gabung.opsi_diantar) && !yaTidak_(gabung.opsi_ambil)) {
+    throw new Error('Aktifkan minimal satu cara terima pesanan.');
+  }
+  if (yaTidak_(gabung.bayar_qris) && !gabung.qris_url) throw new Error('Unggah gambar QRIS dulu sebelum mengaktifkan pembayaran QRIS.');
+  if (yaTidak_(gabung.bayar_transfer) && !String(gabung.rekening || '').trim()) throw new Error('Isi rekening tujuan dulu sebelum mengaktifkan transfer bank.');
+  if (!['bayar_qris', 'bayar_transfer', 'bayar_cod', 'bayar_wa'].some(function (k) { return yaTidak_(gabung[k]); })) {
+    throw new Error('Aktifkan minimal satu cara bayar.');
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = ss_().getSheetByName(SHEET.SETELAN);
+    const n = Math.max(sh.getLastRow() - 1, 0);
+    const kunci = n ? sh.getRange(2, 1, n, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+    Object.keys(bersih).forEach(function (k) {
+      const i = kunci.indexOf(k);
+      const nilai = aman_(String(bersih[k]));
+      if (i > -1) sh.getRange(i + 2, 2).setValue(nilai);
+      else {
+        const awal = SETELAN_AWAL.filter(function (r) { return r[0] === k; })[0];
+        sh.appendRow([k, nilai, awal ? awal[2] : '']);
+      }
+    });
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return bacaSetelan_();
+}
+
+function apiGantiPassword(token, lama, baru) {
+  const a = cekSesi_(token);
+  if (hashPassword_(String(lama || ''), a.salt) !== a.hash) throw new Error('Password lama salah.');
+  baru = String(baru || '');
+  if (baru.length < 8) throw new Error('Password baru minimal 8 karakter.');
+  ubahAkun_(a.id, function (x) { aturPassword_(x, baru); });
+  return true;
+}
+
+/* ---------- Kelola akun (khusus admin) ---------- */
+
+function apiAkunDaftar(token) {
+  const saya = cekSesi_(token, 'admin');
+  return { saya: akunPublik_(saya), daftar: akunSemua_().map(akunPublik_), maksAdmin: MAKS_ADMIN };
+}
+
+function apiAkunTambah(token, d) {
+  cekSesi_(token, 'admin');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { buatAkun_(d || {}); } finally { lock.releaseLock(); }
+  return apiAkunDaftar(token);
+}
+
+/** Admin mengubah akun: dirinya (nama saja) atau staff (nama, aktif, password, naik jadi admin). */
+function apiAkunUbah(token, id, d) {
+  const saya = cekSesi_(token, 'admin');
+  d = d || {};
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const l = akunSemua_();
+    const t = l.filter(function (x) { return x.id === id; })[0];
+    if (!t) throw new Error('Akun tidak ditemukan.');
+    const diriSendiri = t.id === saya.id;
+    if (!diriSendiri && t.peran === 'admin') {
+      throw new Error('Admin lain setara denganmu, jadi tidak bisa diubah dari sini. Pemilik Google Sheet bisa mengubahnya lewat menu Toko Online.');
+    }
+    if ('nama' in d) t.nama = teks_(d.nama, 60) || t.nama;
+    if (!diriSendiri) {
+      if ('aktif' in d && (d.aktif === true) !== (t.aktif !== false)) { t.aktif = d.aktif === true; t.versi = (t.versi || 1) + 1; }
+      if (d.password) {
+        if (String(d.password).length < 8) throw new Error('Password minimal 8 karakter.');
+        aturPassword_(t, String(d.password));
+      }
+      if (d.peran === 'admin' && t.peran !== 'admin') {
+        if (l.filter(function (x) { return x.peran === 'admin'; }).length >= MAKS_ADMIN) throw new Error('Admin sudah ' + MAKS_ADMIN + ' orang (batas maksimal).');
+        t.peran = 'admin'; t.versi = (t.versi || 1) + 1;
+      }
+    }
+    simpanAkunSemua_(l);
+  } finally {
+    lock.releaseLock();
+  }
+  return apiAkunDaftar(token);
+}
+
+function apiAkunHapus(token, id) {
+  const saya = cekSesi_(token, 'admin');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const l = akunSemua_();
+    const t = l.filter(function (x) { return x.id === id; })[0];
+    if (!t) throw new Error('Akun tidak ditemukan.');
+    if (t.id === saya.id) throw new Error('Kamu tidak bisa menghapus akunmu sendiri.');
+    if (t.peran === 'admin') throw new Error('Admin lain setara denganmu, jadi tidak bisa dihapus dari sini.');
+    simpanAkunSemua_(l.filter(function (x) { return x.id !== id; }));
+  } finally {
+    lock.releaseLock();
+  }
+  return apiAkunDaftar(token);
+}
+
+function apiEksporExcel(token) {
+  cekSesi_(token, 'admin');
+  return eksporExcel_();
+}
+
+function apiEksporOtomatis(token, aktif) {
+  cekSesi_(token, 'admin');
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'eksporHarian') ScriptApp.deleteTrigger(t);
+  });
+  if (aktif) {
+    ScriptApp.newTrigger('eksporHarian').timeBased().everyDays(1).atHour(23).inTimezone(TZ).create();
+  }
+  return eksporOtomatisAktif_();
+}
+
+/** Dipanggil pemicu harian (jam 23.00). */
+function eksporHarian(e) {
+  const sah = e && e.triggerUid && ScriptApp.getProjectTriggers().some(function (t) {
+    return t.getUniqueId() === String(e.triggerUid);
+  });
+  if (!sah) throw new Error('Hanya untuk pemicu terjadwal.');
+  eksporExcel_('Data Toko ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd') + ' (otomatis)');
+  // Simpan 30 file otomatis terakhir saja
+  const files = [];
+  const it = folderEkspor_().getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    if (/\(otomatis\)\.xlsx$/.test(f.getName())) files.push(f);
+  }
+  files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
+  files.slice(30).forEach(function (f) { f.setTrashed(true); });
+}
+
+/* =====================================================================
+ *  EKSPOR EXCEL & LAPORAN
+ * ===================================================================== */
+
+function eksporExcel_(namaFile) {
+  tulisLaporan_();
+  SpreadsheetApp.flush();
+  const ss = ss_();
+  const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + ss.getId() + '/export?format=xlsx', {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) {
+    throw new Error('Google menolak membuat file Excel (kode ' + res.getResponseCode() + '). Coba lagi beberapa saat.');
+  }
+  const nama = (namaFile || ('Data Toko ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH.mm'))) + '.xlsx';
+  const folder = folderEkspor_();
+  const lama = folder.getFilesByName(nama);
+  while (lama.hasNext()) lama.next().setTrashed(true);
+  const file = folder.createFile(res.getBlob().setName(nama));
+  return {
+    nama: nama,
+    url: file.getUrl(),
+    unduh: 'https://drive.google.com/uc?export=download&id=' + file.getId(),
+    folder: folder.getUrl()
+  };
+}
+
+function tulisLaporan_() {
+  const ss = ss_();
+  const sh = ss.getSheetByName(SHEET.LAPORAN) || ss.insertSheet(SHEET.LAPORAN);
+  sh.clear();
+  const pesanan = bacaPesanan_();
+  const st = ringkasStatistik_(pesanan, { basis: 'aktif' });
+  const stBulan = ringkasStatistik_(pesanan, { basis: 'aktif', satuan: 'bulan' });
+  const L = 7;
+  const pad = function (r) { while (r.length < L) r.push(''); return r; };
+  const rows = [];
+  const fmtRp = [], fmtPersen = [], judul = [], kepala = [];
+
+  judul.push(rows.length + 1);
+  rows.push(pad(['Laporan Penjualan & Biaya Produksi']));
+  rows.push(pad(['Dibuat', Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH.mm')]));
+  rows.push(pad(['Dasar hitungan', 'Semua pesanan kecuali berstatus Batal']));
+  rows.push(pad([]));
+  judul.push(rows.length + 1);
+  rows.push(pad(['Ringkasan']));
+  [['Penjualan', st.total.penjualan, 'rp'], ['Biaya produksi', st.total.biaya, 'rp'], ['Laba kotor', st.total.laba, 'rp'],
+    ['Margin laba kotor', st.total.margin, '%'], ['Jumlah pesanan', st.total.pesanan, ''],
+    ['Item terjual', st.total.item, ''], ['Rata-rata nilai pesanan', st.total.rataRata, 'rp'],
+    ['Belum dibayar', st.total.belumBayar, 'rp'], ['Pesanan belum dibayar', st.total.pesananBelumBayar, '']].forEach(function (r) {
+    rows.push(pad([r[0], r[1]]));
+    if (r[2] === 'rp') fmtRp.push('B' + rows.length);
+    if (r[2] === '%') fmtPersen.push('B' + rows.length);
+  });
+  rows.push(pad([]));
+  judul.push(rows.length + 1);
+  rows.push(pad(['Per produk']));
+  kepala.push(rows.length + 1);
+  rows.push(['Produk', 'Terjual', 'Penjualan', 'Biaya Produksi', 'Laba Kotor', 'Margin', 'Porsi Penjualan']);
+  st.perProduk.forEach(function (p) {
+    rows.push([p.nama, p.qty, p.penjualan, p.biaya, p.laba, p.margin, p.porsiPenjualan]);
+    fmtRp.push('C' + rows.length + ':E' + rows.length);
+    fmtPersen.push('F' + rows.length + ':G' + rows.length);
+  });
+  rows.push(pad([]));
+  judul.push(rows.length + 1);
+  rows.push(pad(['Per bulan']));
+  kepala.push(rows.length + 1);
+  rows.push(pad(['Bulan', 'Pesanan', 'Penjualan', 'Biaya Produksi', 'Laba Kotor', 'Margin']));
+  stBulan.deret.titik.forEach(function (t) {
+    rows.push(pad([t.kunci, t.pesanan, t.penjualan, t.biaya, t.laba, t.penjualan ? t.laba / t.penjualan : 0]));
+    fmtRp.push('C' + rows.length + ':E' + rows.length);
+    fmtPersen.push('F' + rows.length);
+  });
+
+  sh.getRange(1, 1, rows.length, L).setValues(rows);
+  if (fmtRp.length) sh.getRangeList(fmtRp).setNumberFormat(FORMAT_RP);
+  if (fmtPersen.length) sh.getRangeList(fmtPersen).setNumberFormat('0.0%');
+  judul.forEach(function (r) { sh.getRange(r, 1).setFontWeight('bold').setFontSize(r === 1 ? 14 : 11); });
+  kepala.forEach(function (r) { sh.getRange(r, 1, 1, L).setFontWeight('bold').setBackground('#eeeeee'); });
+  sh.setColumnWidth(1, 220);
+  for (let c = 2; c <= L; c++) sh.setColumnWidth(c, 130);
+}
+
+/* =====================================================================
+ *  STATISTIK (fungsi bersama — juga dipakai demo)
+ * ===================================================================== */
+/* ==BERSAMA-MULAI== */
+function ringkasStatistik_(pesanan, opsi) {
+  opsi = opsi || {};
+  var DAFTAR_STATUS = ['Baru', 'Diproses', 'Dikirim', 'Selesai', 'Batal'];
+  var dari = opsi.dari || null, sampai = opsi.sampai || null;
+  var basis = opsi.basis === 'selesai' ? 'selesai' : 'aktif';
+  var dihitung = function (s) { return basis === 'selesai' ? s === 'Selesai' : s !== 'Batal'; };
+  var perStatus = {};
+  DAFTAR_STATUS.forEach(function (s) { perStatus[s] = 0; });
+  var total = { penjualan: 0, biaya: 0, laba: 0, margin: 0, pesanan: 0, item: 0, rataRata: 0, belumBayar: 0, pesananBelumBayar: 0 };
+  var prod = {}, harian = {}, tMin = null, tMax = null;
+
+  pesanan.forEach(function (o) {
+    if ((dari && o.tgl < dari) || (sampai && o.tgl > sampai)) return;
+    perStatus[o.status] = (perStatus[o.status] || 0) + 1;
+    if (!dihitung(o.status)) return;
+    total.pesanan++;
+    if (!tMin || o.tgl < tMin) tMin = o.tgl;
+    if (!tMax || o.tgl > tMax) tMax = o.tgl;
+    var h = harian[o.tgl] || (harian[o.tgl] = { penjualan: 0, biaya: 0, pesanan: 0 });
+    h.pesanan++;
+    var nilaiPesanan = 0;
+    o.items.forEach(function (it) {
+      var jual = it.qty * it.harga, biaya = it.qty * it.biaya;
+      nilaiPesanan += jual;
+      total.penjualan += jual; total.biaya += biaya; total.item += it.qty;
+      h.penjualan += jual; h.biaya += biaya;
+      var p = prod[it.produkId] || (prod[it.produkId] = { produkId: it.produkId, nama: it.nama, qty: 0, penjualan: 0, biaya: 0, pesanan: 0 });
+      p.qty += it.qty; p.penjualan += jual; p.biaya += biaya; p.pesanan++;
+    });
+    if (o.bayar !== 'Lunas') { total.belumBayar += nilaiPesanan; total.pesananBelumBayar++; }
+  });
+  total.laba = total.penjualan - total.biaya;
+  total.margin = total.penjualan ? total.laba / total.penjualan : 0;
+  total.rataRata = total.pesanan ? total.penjualan / total.pesanan : 0;
+
+  var perProduk = Object.keys(prod).map(function (k) {
+    var p = prod[k];
+    p.laba = p.penjualan - p.biaya;
+    p.margin = p.penjualan ? p.laba / p.penjualan : 0;
+    p.porsiPenjualan = total.penjualan ? p.penjualan / total.penjualan : 0;
+    p.porsiLaba = total.laba > 0 ? p.laba / total.laba : 0;
+    return p;
+  }).sort(function (a, b) { return b.penjualan - a.penjualan; });
+
+  var awal = dari || tMin, akhir = sampai || tMax;
+  var deret = { satuan: 'hari', titik: [] };
+  if (awal && akhir && awal <= akhir) {
+    var jumlahHari = selisihHari_(awal, akhir) + 1;
+    var satuan = opsi.satuan === 'bulan' || (opsi.satuan !== 'hari' && jumlahHari > 62) ? 'bulan' : 'hari';
+    deret.satuan = satuan;
+    var kumpul = {};
+    Object.keys(harian).forEach(function (t) {
+      var k = satuan === 'bulan' ? t.slice(0, 7) : t;
+      var g = kumpul[k] || (kumpul[k] = { penjualan: 0, biaya: 0, pesanan: 0 });
+      g.penjualan += harian[t].penjualan; g.biaya += harian[t].biaya; g.pesanan += harian[t].pesanan;
+    });
+    var dorong = function (k) {
+      var g = kumpul[k] || { penjualan: 0, biaya: 0, pesanan: 0 };
+      deret.titik.push({ kunci: k, penjualan: g.penjualan, biaya: g.biaya, laba: g.penjualan - g.biaya, pesanan: g.pesanan });
+    };
+    if (satuan === 'hari') {
+      for (var t = awal, n = 0; t <= akhir && n < 400; t = tambahHari_(t, 1), n++) dorong(t);
+    } else {
+      var b = awal.slice(0, 7), bAkhir = akhir.slice(0, 7), m = 0;
+      while (b <= bAkhir && m < 600) {
+        dorong(b);
+        var th = Number(b.slice(0, 4)), bl = Number(b.slice(5, 7)) + 1;
+        if (bl > 12) { bl = 1; th++; }
+        b = th + '-' + (bl < 10 ? '0' : '') + bl;
+        m++;
+      }
+    }
+  }
+  return { total: total, perProduk: perProduk, deret: deret, perStatus: perStatus, basis: basis, dari: awal, sampai: akhir };
+}
+
+/** Statistik periode terpilih + ringkasan periode sebelumnya dengan panjang sama. */
+function statistikDenganBanding_(pesanan, opsi) {
+  var hasil = ringkasStatistik_(pesanan, opsi);
+  if (opsi.dari && opsi.sampai && opsi.dari <= opsi.sampai) {
+    var n = selisihHari_(opsi.dari, opsi.sampai) + 1;
+    var sSampai = tambahHari_(opsi.dari, -1), sDari = tambahHari_(opsi.dari, -n);
+    var lalu = ringkasStatistik_(pesanan, { dari: sDari, sampai: sSampai, basis: opsi.basis, satuan: 'bulan' });
+    hasil.sebelumnya = { dari: sDari, sampai: sSampai, total: lalu.total };
+  }
+  return hasil;
+}
+
+function tambahHari_(tgl, n) {
+  var d = new Date(tgl + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+function selisihHari_(a, b) {
+  return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+}
+/* ==BERSAMA-SELESAI== */
+
+/* =====================================================================
+ *  DATA
+ * ===================================================================== */
+
+function dataToko_() {
+  const set = bacaSetelan_();
+  const publik = {};
+  ['nama_usaha', 'tagline', 'deskripsi', 'alamat', 'jam_buka', 'warna_utama', 'logo_url',
+    'catatan_checkout', 'pesan_tutup'].forEach(function (k) { publik[k] = set[k] || ''; });
+  publik.opsi_diantar = yaTidak_(set.opsi_diantar);
+  publik.opsi_ambil = yaTidak_(set.opsi_ambil);
+  publik.toko_buka = yaTidak_(set.toko_buka);
+  publik.ada_whatsapp = !!normalHp_(set.no_whatsapp);
+  publik.bayar = metodeAktif_(set).map(function (k) { return { kode: k, label: METODE_BAYAR[k] }; });
+  const produk = semuaProduk_().filter(function (p) { return p.aktif; }).map(function (p) {
+    // Biaya produksi TIDAK dikirim ke pembeli
+    return { id: p.id, nama: p.nama, kategori: p.kategori, harga: p.harga, stok: p.stok,
+      varian: p.varian, gambar: p.gambar, deskripsi: p.deskripsi };
+  });
+  return { setelan: publik, produk: produk };
+}
+
+function semuaProduk_() {
+  const tab = bacaTabel_(SHEET.PRODUK);
+  return tab.rows
+    .map(function (r) { return produkDariBaris_(keObjek_(tab.header, r)); })
+    .filter(function (p) { return p.id && p.nama; })
+    .sort(function (a, b) { return (a.urutan || 9999) - (b.urutan || 9999) || a.nama.localeCompare(b.nama); });
+}
+
+function produkDariBaris_(o) {
+  const stokMentah = o['Stok'];
+  return {
+    id: String(o['ID'] || ''),
+    nama: String(o['Nama'] || ''),
+    kategori: String(o['Kategori'] || ''),
+    harga: angka_(o['Harga Jual']),
+    biaya: angka_(o['Biaya Produksi']),
+    stok: (stokMentah === '' || stokMentah === null || stokMentah === undefined) ? null : angka_(stokMentah),
+    varian: String(o['Varian'] || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
+    gambar: String(o['Gambar'] || ''),
+    deskripsi: String(o['Deskripsi'] || ''),
+    aktif: yaTidak_(o['Aktif']),
+    rincian: String(o['Rincian Biaya'] || '').split(';').map(function (s) {
+      const i = s.lastIndexOf(':');
+      return i > 0 ? { nama: s.slice(0, i).trim(), biaya: angka_(s.slice(i + 1)) } : null;
+    }).filter(Boolean),
+    urutan: angka_(o['Urutan'])
+  };
+}
+
+function bacaPesanan_() {
+  const p = bacaTabel_(SHEET.PESANAN), d = bacaTabel_(SHEET.DETAIL);
+  const peta = {}, daftar = [];
+  p.rows.forEach(function (r) {
+    const o = keObjek_(p.header, r);
+    if (!o['ID Pesanan']) return;
+    const w = o['Waktu'] instanceof Date ? o['Waktu'] : new Date(o['Waktu']);
+    if (isNaN(w.getTime())) return;
+    const ps = {
+      id: String(o['ID Pesanan']), waktu: w.getTime(), tgl: Utilities.formatDate(w, TZ, 'yyyy-MM-dd'),
+      nama: String(o['Nama Pembeli'] || ''), hp: String(o['No. WhatsApp'] || ''),
+      cara: String(o['Cara Terima'] || ''), alamat: String(o['Alamat'] || ''), catatan: String(o['Catatan'] || ''),
+      status: STATUS_PESANAN.indexOf(String(o['Status'])) > -1 ? String(o['Status']) : 'Baru',
+      metode: String(o['Metode Bayar'] || ''),
+      bayar: String(o['Status Bayar']) === 'Lunas' ? 'Lunas' : 'Belum bayar',
+      waktuBayar: o['Waktu Bayar'] instanceof Date ? o['Waktu Bayar'].getTime() : null,
+      oleh: String(o['Diperbarui Oleh'] || ''),
+      items: []
+    };
+    peta[ps.id] = ps;
+    daftar.push(ps);
+  });
+  d.rows.forEach(function (r) {
+    const o = keObjek_(d.header, r);
+    const ps = peta[String(o['ID Pesanan'])];
+    if (!ps) return;
+    ps.items.push({
+      produkId: String(o['ID Produk'] || ''), nama: String(o['Nama Produk'] || ''), varian: String(o['Varian'] || ''),
+      qty: angka_(o['Jumlah']), harga: angka_(o['Harga Satuan']), biaya: angka_(o['Biaya Satuan'])
+    });
+  });
+  daftar.forEach(function (ps) {
+    ps.penjualan = 0; ps.biaya = 0; ps.jumlahItem = 0;
+    ps.items.forEach(function (it) { ps.penjualan += it.qty * it.harga; ps.biaya += it.qty * it.biaya; ps.jumlahItem += it.qty; });
+    ps.laba = ps.penjualan - ps.biaya;
+  });
+  daftar.sort(function (a, b) { return b.waktu - a.waktu; });
+  return daftar;
+}
+
+function bacaSetelan_() {
+  const set = {};
+  SETELAN_AWAL.forEach(function (r) { set[r[0]] = r[1]; });
+  const sh = ss_().getSheetByName(SHEET.SETELAN);
+  if (sh && sh.getLastRow() > 1) {
+    sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) {
+      if (r[0]) set[String(r[0]).trim()] = String(r[1] === null ? '' : r[1]);
+    });
+  }
+  if (!/^#[0-9a-f]{6}$/i.test(set.warna_utama)) set.warna_utama = '#E8A317';
+  if (!set.nama_usaha) set.nama_usaha = 'Toko';
+  return set;
+}
+
+function tautan_() {
+  const ss = ss_();
+  const url = urlWebApp_();
+  const pub = String(bacaSetelan_().url_publik || '');
+  const dasar = pub.replace(/index\.html$/i, '');
+  return {
+    toko: pub,
+    admin: pub ? dasar + 'admin.html' : '',
+    api: url,
+    sheet: ss.getUrl(),
+    folderEkspor: folderEkspor_().getUrl(),
+    folderFoto: folderFoto_().getUrl()
+  };
+}
+
+/* =====================================================================
+ *  KEAMANAN
+ * ===================================================================== */
+
+/**
+ * Periksa token sesi. Mengembalikan akun yang masuk.
+ * perlu = 'admin' untuk fitur khusus admin.
+ */
+function cekSesi_(token, perlu) {
+  pastikanSkema_();
+  const cache = CacheService.getScriptCache();
+  const raw = token ? cache.get('sesi_' + token) : null;
+  let s = null;
+  try { s = raw ? JSON.parse(raw) : null; } catch (e) { s = null; }
+  if (!s || !s.id) throw new Error('SESI_HABIS');
+  const a = akunSemua_().filter(function (x) { return x.id === s.id; })[0];
+  if (!a || a.aktif === false || String(a.versi) !== String(s.v)) throw new Error('SESI_HABIS');
+  cache.put('sesi_' + token, raw, SESI_DETIK); // perpanjang
+  if (perlu === 'admin' && a.peran !== 'admin') throw new Error('Fitur ini khusus admin.');
+  return a;
+}
+
+/* ---------- Penyimpanan akun (Script Properties, tidak ikut ke Sheet/Excel) ---------- */
+
+function akunSemua_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('AKUN') || '[]'); } catch (e) { return []; }
+}
+
+function simpanAkunSemua_(l) {
+  PropertiesService.getScriptProperties().setProperty('AKUN', JSON.stringify(l));
+}
+
+function akunPublik_(a) {
+  return { id: a.id, nama: a.nama, username: a.username, peran: a.peran, aktif: a.aktif !== false,
+    dibuat: a.dibuat || null, terakhirMasuk: a.terakhirMasuk || null };
+}
+
+function aturPassword_(a, pw) {
+  a.salt = Utilities.getUuid();
+  a.hash = hashPassword_(pw, a.salt);
+  a.versi = (a.versi || 1) + 1; // sesi lama akun ini otomatis keluar
+}
+
+function ubahAkun_(id, fn, diam) {
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(diam ? 3000 : 20000); } catch (e) { if (diam) return; throw e; }
+  try {
+    const l = akunSemua_();
+    const a = l.filter(function (x) { return x.id === id; })[0];
+    if (!a) throw new Error('Akun tidak ditemukan.');
+    fn(a);
+    simpanAkunSemua_(l);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Dipanggil saat sudah memegang lock (atau dari setup). */
+function buatAkun_(d) {
+  const l = akunSemua_();
+  const username = String(d.username || '').trim().toLowerCase();
+  if (!/^[a-z0-9._-]{3,30}$/.test(username)) throw new Error('Username 3–30 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
+  if (l.some(function (x) { return x.username === username; })) throw new Error('Username "' + username + '" sudah dipakai.');
+  const peran = d.peran === 'admin' ? 'admin' : 'staff';
+  if (peran === 'admin' && l.filter(function (x) { return x.peran === 'admin'; }).length >= MAKS_ADMIN) {
+    throw new Error('Admin sudah ' + MAKS_ADMIN + ' orang (batas maksimal). Tambahkan sebagai staff.');
+  }
+  const pw = String(d.password || '');
+  if (pw.length < 8) throw new Error('Password minimal 8 karakter.');
+  const a = { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 12), nama: teks_(d.nama, 60) || username,
+    username: username, peran: peran, aktif: true, versi: 1, dibuat: Date.now() };
+  aturPassword_(a, pw);
+  a.versi = 1;
+  l.push(a);
+  simpanAkunSemua_(l);
+  return a;
+}
+
+/** Pastikan kolom & pengaturan terbaru ada (aman dijalankan berulang). */
+function pastikanSkema_(paksa) {
+  const props = PropertiesService.getScriptProperties();
+  if (!paksa && props.getProperty('VERSI_SKEMA') === VERSI_SKEMA) return;
+  if (!props.getProperty('SS_ID')) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = ss_();
+    const shP = siapkanSheet_(ss, SHEET.PESANAN, KOLOM.PESANAN);
+    formatKolom_(shP, KOLOM.PESANAN, ['Metode Bayar', 'Status Bayar', 'Diperbarui Oleh'], '@');
+    formatKolom_(shP, KOLOM.PESANAN, ['Waktu Bayar'], 'dd/mm/yyyy hh:mm');
+    const iBayar = shP.getRange(1, 1, 1, shP.getLastColumn()).getValues()[0].map(String).indexOf('Status Bayar') + 1;
+    if (iBayar > 0) {
+      shP.getRange(2, iBayar, shP.getMaxRows() - 1, 1).setDataValidation(
+        SpreadsheetApp.newDataValidation().requireValueInList(STATUS_BAYAR, true).setAllowInvalid(true).build());
+    }
+    tambahKunciSetelan_(siapkanSheet_(ss, SHEET.SETELAN, KOLOM.SETELAN));
+    props.setProperty('VERSI_SKEMA', VERSI_SKEMA);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function tambahKunciSetelan_(sh) {
+  const ada = sh.getLastRow() > 1
+    ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); })
+    : [];
+  SETELAN_AWAL.forEach(function (r) {
+    if (ada.indexOf(r[0]) === -1) sh.appendRow(r);
+  });
+}
+
+/** Cara bayar yang benar-benar bisa dipakai pembeli. */
+function metodeAktif_(set) {
+  const l = [];
+  if (yaTidak_(set.bayar_qris) && set.qris_url) l.push('qris');
+  if (yaTidak_(set.bayar_transfer) && String(set.rekening || '').trim()) l.push('transfer');
+  if (yaTidak_(set.bayar_cod)) l.push('cod');
+  if (yaTidak_(set.bayar_wa)) l.push('wa');
+  return l.length ? l : ['wa'];
+}
+
+function produkStaff_(p) {
+  return { id: p.id, nama: p.nama, kategori: p.kategori, harga: p.harga, stok: p.stok, varian: p.varian,
+    gambar: p.gambar, deskripsi: p.deskripsi, aktif: p.aktif, urutan: p.urutan };
+}
+
+function hashPassword_(pw, garam) {
+  let b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, garam + '|' + pw, Utilities.Charset.UTF_8);
+  for (let i = 0; i < 300; i++) b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, b);
+  return Utilities.base64Encode(b);
+}
+
+function buatPassword_() {
+  const huruf = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 12; i++) s += huruf.charAt(Math.floor(Math.random() * huruf.length));
+  return s;
+}
+
+function batasLaju_() {
+  const cache = CacheService.getScriptCache();
+  const kunci = 'laju_' + Math.floor(Date.now() / 60000);
+  const n = Number(cache.get(kunci) || 0);
+  if (n >= 20) throw new Error('Sedang banyak pesanan masuk. Coba lagi dalam satu menit.');
+  cache.put(kunci, String(n + 1), 120);
+}
+
+/* =====================================================================
+ *  UTILITAS
+ * ===================================================================== */
+
+function ss_() {
+  const id = PropertiesService.getScriptProperties().getProperty('SS_ID');
+  return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function urlWebApp_() {
+  try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; }
+}
+
+function siapkanSheet_(ss, nama, kolom) {
+  let sh = ss.getSheetByName(nama);
+  if (!sh) sh = ss.insertSheet(nama);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, kolom.length).setValues([kolom]);
+  } else {
+    // tambahkan kolom yang hilang di ujung kanan
+    const ada = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    kolom.forEach(function (k) {
+      if (ada.indexOf(k) === -1) { sh.getRange(1, ada.length + 1).setValue(k); ada.push(k); }
+    });
+  }
+  sh.getRange(1, 1, 1, sh.getLastColumn()).setFontWeight('bold').setBackground('#eeeeee');
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+function formatKolom_(sh, kolomDefault, namaKolom, format) {
+  const header = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  namaKolom.forEach(function (n) {
+    const i = header.indexOf(n);
+    if (i > -1) sh.getRange(2, i + 1, sh.getMaxRows() - 1, 1).setNumberFormat(format);
+  });
+}
+
+function folderInduk_() {
+  const parents = DriveApp.getFileById(ss_().getId()).getParents();
+  return parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+}
+
+function folderDenganId_(kunciProp, namaAwal) {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty(kunciProp);
+  if (id) {
+    try {
+      const f = DriveApp.getFolderById(id);
+      if (!f.isTrashed()) return f;
+    } catch (e) { /* folder dihapus, buat lagi */ }
+  }
+  const f = folderInduk_().createFolder(namaAwal + ' - ' + ss_().getName());
+  props.setProperty(kunciProp, f.getId());
+  return f;
+}
+
+function folderFoto_() { return folderDenganId_('FOLDER_FOTO_ID', 'Foto Produk'); }
+function folderEkspor_() { return folderDenganId_('FOLDER_EKSPOR_ID', 'Ekspor Excel'); }
+
+function eksporOtomatisAktif_() {
+  return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'eksporHarian'; });
+}
+
+function bacaTabel_(nama) {
+  const sh = ss_().getSheetByName(nama);
+  if (!sh) throw new Error('Sheet "' + nama + '" tidak ditemukan. Jalankan setup lagi.');
+  const nilai = sh.getDataRange().getValues();
+  const header = (nilai.shift() || []).map(String);
+  const rows = [], nomor = []; // nomor = nomor baris asli di sheet
+  nilai.forEach(function (r, i) {
+    if (r.some(function (c) { return c !== '' && c !== null; })) { rows.push(r); nomor.push(i + 2); }
+  });
+  return { sh: sh, header: header, rows: rows, nomor: nomor };
+}
+
+function bacaHeader_(nama) {
+  const sh = ss_().getSheetByName(nama);
+  return { sh: sh, header: sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String) };
+}
+
+function keObjek_(header, row) {
+  const o = {};
+  header.forEach(function (h, i) { o[h] = row[i]; });
+  return o;
+}
+
+function keBaris_(header, o) {
+  return header.map(function (h) { return (h in o) ? o[h] : ''; });
+}
+
+function angka_(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  if (v === null || v === undefined || v === '') return 0;
+  const s = String(v).replace(/[^0-9,\-]/g, '').replace(',', '.');
+  const n = parseFloat(s);
+  return isFinite(n) ? n : 0;
+}
+
+function yaTidak_(v) {
+  if (typeof v === 'boolean') return v;
+  return /^(ya|y|true|1|aktif)$/i.test(String(v || '').trim());
+}
+
+function teks_(s, maks) {
+  return String(s === null || s === undefined ? '' : s).replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maks);
+}
+
+function teksPanjang_(s, maks) {
+  return String(s === null || s === undefined ? '' : s).replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, maks);
+}
+
+/** Cegah teks diperlakukan sebagai rumus di Google Sheet / Excel. */
+function aman_(s) {
+  s = String(s === null || s === undefined ? '' : s);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+function normalHp_(s) {
+  let d = String(s || '').replace(/\D/g, '');
+  if (d.indexOf('0') === 0) d = '62' + d.slice(1);
+  else if (d.indexOf('8') === 0) d = '62' + d;
+  return d.length >= 10 && d.length <= 15 ? d : '';
+}
+
+function polaTgl_(s) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? String(s) : null;
+}
+
+function rp_(n) {
+  const neg = n < 0;
+  const s = String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (neg ? '-' : '') + 'Rp' + s;
+}
+
+function buatIdPesanan_() {
+  const huruf = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 4; i++) s += huruf.charAt(Math.floor(Math.random() * huruf.length));
+  return 'PSN-' + Utilities.formatDate(new Date(), TZ, 'yyMMdd') + '-' + s;
+}
+
+function buatIdProduk_() {
+  return 'P' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1296).toString(36).toUpperCase();
+}
+
+function pesanWa_(set, id, baris, total, pembeli) {
+  const t = [];
+  t.push('Halo ' + set.nama_usaha + ', saya mau pesan:');
+  t.push('No. pesanan: *' + id + '*');
+  t.push('');
+  baris.forEach(function (b, i) {
+    t.push((i + 1) + '. ' + b.pr.nama + (b.varian ? ' (' + b.varian + ')' : '') + ' x' + b.qty + ' = ' + rp_(b.qty * b.pr.harga));
+  });
+  t.push('');
+  t.push('*Total: ' + rp_(total) + '*');
+  t.push('');
+  t.push('Nama: ' + pembeli.nama);
+  t.push('Cara terima: ' + pembeli.cara);
+  if (pembeli.cara === 'Diantar') t.push('Alamat: ' + pembeli.alamat);
+  if (pembeli.catatan) t.push('Catatan: ' + pembeli.catatan);
+  t.push('Cara bayar: ' + (METODE_BAYAR[pembeli.bayar] || '-'));
+  if (pembeli.bayar === 'qris' || pembeli.bayar === 'transfer') t.push('Bukti bayar saya kirim di chat ini.');
+  return t.join('\n');
+}
