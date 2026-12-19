@@ -26,7 +26,7 @@ const SHEET = {
 };
 const KOLOM = {
   PRODUK: ['ID', 'Nama', 'Kategori', 'Harga Jual', 'Biaya Produksi', 'Stok', 'Varian', 'Gambar',
-    'Deskripsi', 'Aktif', 'Rincian Biaya', 'Urutan', 'Diperbarui'],
+    'Deskripsi', 'Aktif', 'Rincian Biaya', 'Urutan', 'Diperbarui', 'Label', 'Pratinjau'],
   PESANAN: ['ID Pesanan', 'Waktu', 'Nama Pembeli', 'No. WhatsApp', 'Cara Terima', 'Alamat', 'Catatan',
     'Jumlah Item', 'Total Penjualan', 'Total Biaya Produksi', 'Laba Kotor', 'Status', 'Diperbarui',
     'Metode Bayar', 'Status Bayar', 'Waktu Bayar', 'Diperbarui Oleh'],
@@ -35,14 +35,16 @@ const KOLOM = {
   SETELAN: ['Kunci', 'Nilai', 'Keterangan']
 };
 const SETELAN_AWAL = [
-  ['nama_usaha', 'Azure Shop', 'Nama toko yang tampil di halaman pembeli'],
-  ['tagline', 'Tulis satu kalimat singkat tentang usahamu', 'Kalimat di bawah nama toko'],
+  ['nama_usaha', 'Sabrina Cake n Cookies', 'Nama toko yang tampil di halaman pembeli'],
+  ['tagline', 'Kaya Rasa Selera Sang Penikmat', 'Kalimat di bawah nama toko'],
   ['deskripsi', '', 'Keterangan tambahan (opsional)'],
   ['no_whatsapp', '', 'Nomor WhatsApp penjual, contoh 081234567890'],
   ['alamat', '', 'Alamat atau area layanan (opsional)'],
   ['jam_buka', '', 'Contoh: Senin–Sabtu, 08.00–17.00 (opsional)'],
-  ['warna_utama', '#E8A317', 'Warna tombol & aksen, format #RRGGBB'],
-  ['logo_url', '', 'Link gambar logo (opsional)'],
+  ['logo_url', '', 'Link gambar logo (kosong = logo bawaan di GitHub)'],
+  ['pengumuman', '', 'Teks bar pengumuman di paling atas toko (kosong = tidak tampil)'],
+  ['instagram', '', 'Username Instagram tanpa @ (opsional)'],
+  ['testimoni', '[]', 'Diisi dari pintu belakang > Pengaturan > Testimoni'],
   ['catatan_checkout', 'Ongkos kirim dan cara bayar dikonfirmasi lewat WhatsApp.', 'Catatan di nota pesanan'],
   ['opsi_diantar', 'YA', 'Pembeli bisa pilih "Diantar" (YA/TIDAK)'],
   ['opsi_ambil', 'YA', 'Pembeli bisa pilih "Ambil sendiri" (YA/TIDAK)'],
@@ -61,7 +63,14 @@ const STATUS_PESANAN = ['Baru', 'Diproses', 'Dikirim', 'Selesai', 'Batal'];
 const STATUS_BAYAR = ['Belum bayar', 'Lunas'];
 const METODE_BAYAR = { qris: 'QRIS', transfer: 'Transfer bank', cod: 'Bayar di tempat', wa: 'Konfirmasi via WhatsApp' };
 const MAKS_ADMIN = 2;
-const VERSI_SKEMA = '1';
+const VERSI_SKEMA = '2';
+/** Label yang bisa dipilih admin untuk tiap produk (maks. 2 per produk). */
+const LABEL_PRODUK = ['Andalan', 'Baru', 'Fresh Baked', 'Less Sugar', 'Pre-order'];
+/** Batas ukuran file hasil kompres yang diterima server, per jenis gambar. */
+const BATAS_UNGGAH = { produk: 300 * 1024, logo: 150 * 1024, qris: 800 * 1024 };
+/** Terlaris: produk terjual paling banyak dalam N hari terakhir. */
+const TERLARIS_HARI = 30, TERLARIS_MAKS = 4, TERLARIS_MIN = 3;
+const KUNCI_CACHE_TOKO = 'toko_publik';
 const SESI_DETIK = 6 * 60 * 60;
 const FORMAT_RP = '"Rp"#,##0';
 
@@ -137,7 +146,7 @@ function setup() {
   const shSetelan = siapkanSheet_(ss, SHEET.SETELAN, KOLOM.SETELAN);
 
   // Format kolom
-  formatKolom_(shProduk, KOLOM.PRODUK, ['ID', 'Varian', 'Rincian Biaya'], '@');
+  formatKolom_(shProduk, KOLOM.PRODUK, ['ID', 'Varian', 'Rincian Biaya', 'Label', 'Pratinjau'], '@');
   formatKolom_(shProduk, KOLOM.PRODUK, ['Harga Jual', 'Biaya Produksi'], FORMAT_RP);
   formatKolom_(shPesanan, KOLOM.PESANAN, ['ID Pesanan', 'No. WhatsApp'], '@');
   formatKolom_(shPesanan, KOLOM.PESANAN, ['Total Penjualan', 'Total Biaya Produksi', 'Laba Kotor'], FORMAT_RP);
@@ -161,9 +170,9 @@ function setup() {
   if (shProduk.getLastRow() < 2) {
     const kini = new Date();
     const contoh = [
-      ['Produk contoh A', 'Kategori 1', 15000, 9000, 20, 'Original, Pedas', 'Ubah atau hapus produk ini di pintu belakang.', 'Bahan baku: 6500; Kemasan: 1500; Tenaga: 1000'],
-      ['Produk contoh B', 'Kategori 1', 25000, 14000, '', '', 'Stok kosong berarti tidak dibatasi.', ''],
-      ['Produk contoh C', 'Kategori 2', 40000, 26000, 5, '', '', '']
+      ['Chocolate Chip Cookies', 'Cookies', 45000, 26000, 20, 'Toples 250 g, Toples 500 g', 'Contoh produk. Ubah atau hapus di pintu belakang.', 'Bahan baku: 19000; Kemasan: 4000; Tenaga: 3000'],
+      ['Strawberry Layer Cake', 'Cake', 180000, 105000, '', '', 'Stok kosong berarti tidak dibatasi.', ''],
+      ['Hampers Cookies Mix', 'Hampers', 150000, 92000, 5, '', '', '']
     ];
     contoh.forEach(function (c, i) {
       const o = {
@@ -289,9 +298,32 @@ function menuHapusAkun() {
  *  API TAMPILAN PEMBELI
  * ===================================================================== */
 
+/**
+ * Data toko untuk pembeli. Disimpan di cache server agar halaman cepat terbuka;
+ * cache dihapus setiap kali produk, stok, pengaturan, atau pesanan berubah.
+ */
 function apiToko() {
   pastikanSkema_();
-  return dataToko_();
+  const cache = CacheService.getScriptCache();
+  const tersimpan = cache.get(KUNCI_CACHE_TOKO);
+  if (tersimpan) {
+    try { return JSON.parse(tersimpan); } catch (e) { /* buat ulang */ }
+  }
+  const data = dataToko_();
+  data.dibuat = Date.now();
+  const json = JSON.stringify(data);
+  if (json.length < 90000) cache.put(KUNCI_CACHE_TOKO, json, 600); // maks. 10 menit
+  return data;
+}
+
+/** Hapus cache halaman toko (dipanggil setelah ada perubahan data). */
+function segarkanToko_() {
+  try { CacheService.getScriptCache().remove(KUNCI_CACHE_TOKO); } catch (e) { /* abaikan */ }
+}
+
+/** Pemicu sederhana: pemilik mengubah Google Sheet langsung, toko ikut segar. */
+function onEdit(e) {
+  segarkanToko_();
 }
 
 function apiBuatPesanan(p) {
@@ -376,6 +408,7 @@ function apiBuatPesanan(p) {
     detail.sh.getRange(detail.sh.getLastRow() + 1, 1, rowsDetail.length, detail.header.length).setValues(rowsDetail);
 
     const pes = bacaHeader_(SHEET.PESANAN);
+    segarkanToko_();
     pes.sh.appendRow(keBaris_(pes.header, {
       'ID Pesanan': id, 'Waktu': waktu, 'Nama Pembeli': aman_(nama), 'No. WhatsApp': hp, 'Cara Terima': cara,
       'Alamat': aman_(cara === 'Diantar' ? alamat : ''), 'Catatan': aman_(catatan), 'Jumlah Item': total.item,
@@ -540,6 +573,7 @@ function apiUbahStatus(token, idPesanan, statusBaru) {
     if (iOleh > -1) pes.sh.getRange(baris, iOleh + 1).setValue(akun.username);
     barisDetail.forEach(function (b) { det.sh.getRange(b, dSt + 1).setValue(statusBaru); });
     SpreadsheetApp.flush();
+    segarkanToko_();
   } finally {
     lock.releaseLock();
   }
@@ -594,6 +628,7 @@ function apiUbahStokAktif(token, id, d) {
     if ('aktif' in d) tab.sh.getRange(baris, h.indexOf('Aktif') + 1).setValue(d.aktif === true);
     tab.sh.getRange(baris, h.indexOf('Diperbarui') + 1).setValue(new Date());
     SpreadsheetApp.flush();
+    segarkanToko_();
     const p = semuaProduk_().filter(function (x) { return x.id === String(id); })[0];
     return akun.peran === 'admin' ? p : produkStaff_(p);
   } finally {
@@ -620,6 +655,13 @@ function apiSimpanProduk(token, p) {
     .map(function (v) { return teks_(v, 40).replace(/,/g, ' '); }).filter(Boolean).slice(0, 30);
   const gambar = teks_(p.gambar, 500);
   if (gambar && !/^https:\/\//i.test(gambar)) throw new Error('Link gambar harus diawali https://');
+  const label = (Array.isArray(p.label) ? p.label : []).map(String)
+    .filter(function (l, i, a) { return LABEL_PRODUK.indexOf(l) > -1 && a.indexOf(l) === i; });
+  if (label.length > 2) throw new Error('Pilih maksimal 2 label per produk.');
+  // Pratinjau: gambar mini (sekitar 24 px) yang tampil buram selagi foto asli dimuat
+  let pratinjau = String(p.pratinjau || '');
+  if (!gambar) pratinjau = '';
+  if (pratinjau && !/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]{20,3000}$/.test(pratinjau)) pratinjau = '';
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -641,12 +683,15 @@ function apiSimpanProduk(token, p) {
       'Aktif': p.aktif !== false,
       'Rincian Biaya': aman_(rincian.map(function (r) { return r.nama + ': ' + r.biaya; }).join('; ')),
       'Urutan': Number(p.urutan) || 0,
-      'Diperbarui': new Date()
+      'Diperbarui': new Date(),
+      'Label': label.join(', '),
+      'Pratinjau': pratinjau
     };
     const row = keBaris_(tab.header, o);
     if (baris > 0) tab.sh.getRange(baris, 1, 1, row.length).setValues([row]);
     else tab.sh.appendRow(row);
     SpreadsheetApp.flush();
+    segarkanToko_();
     return produkDariBaris_(o);
   } finally {
     lock.releaseLock();
@@ -663,6 +708,7 @@ function apiHapusProduk(token, id) {
     for (let i = 0; i < tab.rows.length; i++) {
       if (String(tab.rows[i][iId]) === String(id)) {
         tab.sh.deleteRow(tab.nomor[i]);
+        segarkanToko_();
         return true;
       }
     }
@@ -672,19 +718,43 @@ function apiHapusProduk(token, id) {
   }
 }
 
-function apiUnggahFoto(token, base64, mime, namaFile) {
+/**
+ * Simpan gambar ke folder Foto Produk. Halaman admin sudah mengompres gambar
+ * sebelum dikirim; server menolak file yang masih terlalu besar atau bukan gambar.
+ * jenis: 'produk' | 'logo' | 'qris'
+ */
+function apiUnggahFoto(token, base64, mime, namaFile, jenis) {
   cekSesi_(token, 'admin');
+  jenis = BATAS_UNGGAH[jenis] ? jenis : 'produk';
   if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) === -1) throw new Error('Format foto harus JPG, PNG, atau WEBP.');
-  const bytes = Utilities.base64Decode(String(base64 || ''));
-  if (bytes.length > 4 * 1024 * 1024) throw new Error('Foto terlalu besar (maks. 4 MB).');
-  const nama = (teks_(namaFile, 60) || 'foto') .replace(/[^\w\- .]/g, '') + '-' + Date.now();
+  const teks64 = String(base64 || '');
+  if (teks64.length > Math.ceil(BATAS_UNGGAH[jenis] * 4 / 3) + 8) {
+    throw new Error('Gambar terlalu besar (maks. ' + Math.round(BATAS_UNGGAH[jenis] / 1024) + ' KB setelah dikompres).');
+  }
+  const bytes = Utilities.base64Decode(teks64);
+  if (bytes.length > BATAS_UNGGAH[jenis]) {
+    throw new Error('Gambar terlalu besar (maks. ' + Math.round(BATAS_UNGGAH[jenis] / 1024) + ' KB setelah dikompres).');
+  }
+  if (jenisGambar_(bytes) !== mime) throw new Error('Isi file bukan gambar JPG, PNG, atau WEBP.');
+  const nama = jenis + '-' + (teks_(namaFile, 50) || 'foto').replace(/[^\w\- .]/g, '') + '-' + Date.now();
   const file = folderFoto_().createFile(Utilities.newBlob(bytes, mime, nama));
   try {
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   } catch (e) {
     throw new Error('Foto tersimpan, tetapi Google Drive menolak membagikannya secara publik. Gunakan link gambar dari tempat lain.');
   }
-  return { url: 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1000', id: file.getId() };
+  return { url: 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1000', id: file.getId(), ukuran: bytes.length };
+}
+
+/** Kenali jenis gambar dari byte awalnya (bukan dari nama file). */
+function jenisGambar_(b) {
+  const u = function (i) { return (b[i] + 256) % 256; };
+  if (b.length < 12) return '';
+  if (u(0) === 0xFF && u(1) === 0xD8 && u(2) === 0xFF) return 'image/jpeg';
+  if (u(0) === 0x89 && u(1) === 0x50 && u(2) === 0x4E && u(3) === 0x47) return 'image/png';
+  if (u(0) === 0x52 && u(1) === 0x49 && u(2) === 0x46 && u(3) === 0x46 &&
+      u(8) === 0x57 && u(9) === 0x45 && u(10) === 0x42 && u(11) === 0x50) return 'image/webp';
+  return '';
 }
 
 function apiSimpanSetelan(token, s) {
@@ -695,9 +765,13 @@ function apiSimpanSetelan(token, s) {
     if (!(k in s)) return;
     let v = s[k];
     if (/^opsi_|^toko_buka$|^bayar_/.test(k)) v = v === true || /^(ya|true|1)$/i.test(String(v)) ? 'YA' : 'TIDAK';
-    else if (k === 'warna_utama') {
-      v = String(v || '').trim();
-      if (!/^#[0-9a-f]{6}$/i.test(v)) throw new Error('Warna utama harus berformat #RRGGBB.');
+    else if (k === 'pengumuman') {
+      v = teks_(v, 140);
+    } else if (k === 'instagram') {
+      v = teks_(v, 60).replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/\/.*$/, '');
+      if (v && !/^[A-Za-z0-9._]{1,30}$/.test(v)) throw new Error('Username Instagram hanya boleh huruf, angka, titik, dan garis bawah.');
+    } else if (k === 'testimoni') {
+      v = JSON.stringify(bersihkanTestimoni_(v, true));
     } else if (k === 'no_whatsapp') {
       v = String(v || '').trim();
       if (v && !normalHp_(v)) throw new Error('Nomor WhatsApp penjual belum benar.');
@@ -745,6 +819,7 @@ function apiSimpanSetelan(token, s) {
       }
     });
     SpreadsheetApp.flush();
+    segarkanToko_();
   } finally {
     lock.releaseLock();
   }
@@ -1096,19 +1171,59 @@ function selisihHari_(a, b) {
 function dataToko_() {
   const set = bacaSetelan_();
   const publik = {};
-  ['nama_usaha', 'tagline', 'deskripsi', 'alamat', 'jam_buka', 'warna_utama', 'logo_url',
-    'catatan_checkout', 'pesan_tutup'].forEach(function (k) { publik[k] = set[k] || ''; });
+  ['nama_usaha', 'tagline', 'deskripsi', 'alamat', 'jam_buka', 'logo_url',
+    'catatan_checkout', 'pesan_tutup', 'pengumuman', 'instagram'].forEach(function (k) { publik[k] = set[k] || ''; });
   publik.opsi_diantar = yaTidak_(set.opsi_diantar);
   publik.opsi_ambil = yaTidak_(set.opsi_ambil);
   publik.toko_buka = yaTidak_(set.toko_buka);
-  publik.ada_whatsapp = !!normalHp_(set.no_whatsapp);
+  publik.wa = normalHp_(set.no_whatsapp);
+  publik.ada_whatsapp = !!publik.wa;
   publik.bayar = metodeAktif_(set).map(function (k) { return { kode: k, label: METODE_BAYAR[k] }; });
+  publik.testimoni = bersihkanTestimoni_(set.testimoni, false);
   const produk = semuaProduk_().filter(function (p) { return p.aktif; }).map(function (p) {
     // Biaya produksi TIDAK dikirim ke pembeli
     return { id: p.id, nama: p.nama, kategori: p.kategori, harga: p.harga, stok: p.stok,
-      varian: p.varian, gambar: p.gambar, deskripsi: p.deskripsi };
+      varian: p.varian, gambar: p.gambar, deskripsi: p.deskripsi, label: p.label, pratinjau: p.pratinjau };
   });
-  return { setelan: publik, produk: produk };
+  const aktif = {};
+  produk.forEach(function (p) { aktif[p.id] = true; });
+  return { setelan: publik, produk: produk, terlaris: terlaris_(aktif) };
+}
+
+/**
+ * Produk terlaris: jumlah terjual terbanyak dalam TERLARIS_HARI hari terakhir,
+ * pesanan Batal tidak dihitung. Hanya produk yang masih tampil di toko.
+ */
+function terlaris_(aktif) {
+  const det = bacaTabel_(SHEET.DETAIL);
+  const h = det.header, iW = h.indexOf('Waktu'), iP = h.indexOf('ID Produk'), iQ = h.indexOf('Jumlah'), iS = h.indexOf('Status');
+  const batas = Date.now() - TERLARIS_HARI * 86400000;
+  const jumlah = {};
+  det.rows.forEach(function (r) {
+    const w = r[iW] instanceof Date ? r[iW].getTime() : Date.parse(r[iW]);
+    if (!(w >= batas) || String(r[iS]) === 'Batal') return;
+    const id = String(r[iP] || '');
+    if (aktif[id]) jumlah[id] = (jumlah[id] || 0) + angka_(r[iQ]);
+  });
+  return Object.keys(jumlah)
+    .filter(function (id) { return jumlah[id] >= TERLARIS_MIN; })
+    .sort(function (a, b) { return jumlah[b] - jumlah[a]; })
+    .slice(0, TERLARIS_MAKS)
+    .map(function (id) { return { id: id, terjual: jumlah[id] }; });
+}
+
+/** Testimoni disimpan sebagai JSON di Pengaturan: [{nama, isi, ket}], maks. 10. */
+function bersihkanTestimoni_(v, ketat) {
+  let l = v;
+  if (typeof l === 'string') { try { l = JSON.parse(l || '[]'); } catch (e) { l = []; } }
+  if (!Array.isArray(l)) l = [];
+  if (ketat && l.length > 10) throw new Error('Testimoni maksimal 10.');
+  return l.slice(0, 10).map(function (t) {
+    return { nama: teks_(t && t.nama, 40), isi: teksPanjang_(t && t.isi, 280), ket: teks_(t && t.ket, 40) };
+  }).filter(function (t) {
+    if (ketat && (t.nama || t.ket) && !t.isi) throw new Error('Isi testimoni dari ' + (t.nama || 'pembeli') + ' masih kosong.');
+    return t.isi;
+  });
 }
 
 function semuaProduk_() {
@@ -1136,7 +1251,10 @@ function produkDariBaris_(o) {
       const i = s.lastIndexOf(':');
       return i > 0 ? { nama: s.slice(0, i).trim(), biaya: angka_(s.slice(i + 1)) } : null;
     }).filter(Boolean),
-    urutan: angka_(o['Urutan'])
+    urutan: angka_(o['Urutan']),
+    label: String(o['Label'] || '').split(',').map(function (s) { return s.trim(); })
+      .filter(function (s) { return LABEL_PRODUK.indexOf(s) > -1; }).slice(0, 2),
+    pratinjau: /^data:image\//.test(String(o['Pratinjau'] || '')) ? String(o['Pratinjau']) : ''
   };
 }
 
@@ -1189,7 +1307,6 @@ function bacaSetelan_() {
       if (r[0]) set[String(r[0]).trim()] = String(r[1] === null ? '' : r[1]);
     });
   }
-  if (!/^#[0-9a-f]{6}$/i.test(set.warna_utama)) set.warna_utama = '#E8A317';
   if (!set.nama_usaha) set.nama_usaha = 'Toko';
   return set;
 }
@@ -1296,6 +1413,8 @@ function pastikanSkema_(paksa) {
   lock.waitLock(20000);
   try {
     const ss = ss_();
+    const shPr = siapkanSheet_(ss, SHEET.PRODUK, KOLOM.PRODUK);
+    formatKolom_(shPr, KOLOM.PRODUK, ['Label', 'Pratinjau'], '@');
     const shP = siapkanSheet_(ss, SHEET.PESANAN, KOLOM.PESANAN);
     formatKolom_(shP, KOLOM.PESANAN, ['Metode Bayar', 'Status Bayar', 'Diperbarui Oleh'], '@');
     formatKolom_(shP, KOLOM.PESANAN, ['Waktu Bayar'], 'dd/mm/yyyy hh:mm');
@@ -1306,6 +1425,7 @@ function pastikanSkema_(paksa) {
     }
     tambahKunciSetelan_(siapkanSheet_(ss, SHEET.SETELAN, KOLOM.SETELAN));
     props.setProperty('VERSI_SKEMA', VERSI_SKEMA);
+    segarkanToko_();
   } finally {
     lock.releaseLock();
   }
@@ -1357,7 +1477,7 @@ function permintaanAktif_() {
 
 function produkStaff_(p) {
   return { id: p.id, nama: p.nama, kategori: p.kategori, harga: p.harga, stok: p.stok, varian: p.varian,
-    gambar: p.gambar, deskripsi: p.deskripsi, aktif: p.aktif, urutan: p.urutan };
+    gambar: p.gambar, deskripsi: p.deskripsi, aktif: p.aktif, urutan: p.urutan, label: p.label, pratinjau: p.pratinjau };
 }
 
 function hashPassword_(pw, garam) {

@@ -4,27 +4,50 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pintu belakang</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/plus-jakarta-sans@5.3.1/index.css">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FFF7F6">
+<link rel="icon" type="image/png" href="gambar/favicon-48.png">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<script>
+/* Sinyal 2G / hemat data: huruf web tidak diunduh (pakai huruf bawaan perangkat). */
+(function () {
+  var c = navigator.connection || {};
+  if (c.saveData === true || /(^|-)2g$/.test(c.effectiveType || '')) return;
+  document.documentElement.className += ' huruf-web';
+})();
+</script>
 <style>
+  @font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-display: swap; font-weight: 200 800;
+    src: url(fonts/plus-jakarta-sans-latin-wght-normal.woff2) format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Lora'; font-style: normal; font-display: swap; font-weight: 600;
+    src: url(fonts/lora-latin-600-normal.woff2) format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  /* Palet sama dengan toko: soft pink + warna logo Sabrina */
   :root {
     color-scheme: light;
-    --hal: #f5f6f3; --permukaan: #ffffff; --sorot: #eef0ec;
-    --tinta: #191919; --redup: #666666; --garis: #e2e5e0;
-    --grid: #e7e7e7; --sumbu: #c2c2c2;
-    --s-laba: #257de0; --s-biaya: #f47230;
-    --naik: #006c10; --turun: #b42318; --bahaya-bg: #fbeae8; --bahaya-tx: #7a1a12;
-    --utama-bg: #191919; --utama-tx: #ffffff;
-    --huruf: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --hal: #FFF7F6; --permukaan: #FFFFFF; --sorot: #FCEEF1;
+    --tinta: #2B1B17; --redup: #765953; --garis: #F2DCE0;
+    --grid: #F1E4E2; --sumbu: #D9C3BF;
+    --s-laba: #D3699A; --s-biaya: #A85A2A;   /* dicek dengan validator palet: lolos di latar terang & gelap */
+    --naik: #2E7D4F; --turun: #B42318; --bahaya-bg: #FBEAE8; --bahaya-tx: #7A1A12;
+    --utama-bg: #F4A4B8; --utama-hover: #E394A4; --utama-tx: #2B1B17;
+    --fokus: #2B1B17; --aksen: #B46531; --aksen-teks: #9C5227;
+    --huruf: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --judul: Georgia, 'Times New Roman', serif;
   }
+  .huruf-web { --huruf: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; --judul: 'Lora', Georgia, serif; }
   @media (prefers-color-scheme: dark) {
     :root {
       color-scheme: dark;
-      --hal: #121413; --permukaan: #1b1e1c; --sorot: #242825;
-      --tinta: #efefef; --redup: #9c9c9c; --garis: #2e322f;
-      --grid: #303030; --sumbu: #474747;
-      --s-laba: #338ced; --s-biaya: #e76624;
-      --naik: #53c556; --turun: #f28b82; --bahaya-bg: #3a1d1a; --bahaya-tx: #f6b9b2;
-      --utama-bg: #efefef; --utama-tx: #121413;
+      --hal: #1A1311; --permukaan: #261B18; --sorot: #33251F;
+      --tinta: #F8ECE8; --redup: #C9AEA6; --garis: #3D2C27;
+      --grid: #3A2B26; --sumbu: #5A443D;
+      --s-laba: #D3699A; --s-biaya: #A85A2A;
+      --naik: #6FCF8E; --turun: #F28B82; --bahaya-bg: #3A1D1A; --bahaya-tx: #F6B9B2;
+      --utama-bg: #F4A4B8; --utama-hover: #F8BCCB; --utama-tx: #2B1B17;
+      --fokus: #F4A4B8; --aksen: #E0975F; --aksen-teks: #F0B98A;
     }
   }
   * { box-sizing: border-box; }
@@ -32,17 +55,19 @@
   body { margin: 0; background: var(--hal); color: var(--tinta); font-family: var(--huruf); font-size: 15px; line-height: 1.5; }
   button, input, textarea, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--s-laba); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
   [hidden] { display: none !important; }
   a { color: inherit; }
-  h1, h2, h3 { letter-spacing: -0.015em; }
+  h1, h2, h3 { letter-spacing: -0.01em; }
+  h1, .kartu > h2, .kepala-grafik h2, .dialog h2 { font-family: var(--judul); font-weight: 600; }
   .wadah { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 18px; }
   .angka { font-variant-numeric: tabular-nums; }
 
   /* Tombol & isian */
   .tombol { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 12px; border: 1.5px solid var(--garis); background: var(--permukaan); font-weight: 700; font-size: .93rem; text-decoration: none; white-space: nowrap; }
   .tombol svg { width: 18px; height: 18px; flex: none; }
-  .tombol.utama { background: var(--utama-bg); color: var(--utama-tx); border-color: var(--utama-bg); }
+  .tombol.utama { background: var(--utama-bg); color: var(--utama-tx); border-color: var(--utama-bg); border-radius: 999px; }
+  .tombol.utama:hover { background: var(--utama-hover); border-color: var(--utama-hover); }
   .tombol.bahaya { color: var(--turun); }
   .tombol.tipis { border-color: transparent; background: none; padding: 0 10px; }
   .tombol:disabled { opacity: .5; cursor: not-allowed; }
@@ -57,7 +82,7 @@
   .awalan span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--redup); font-weight: 600; pointer-events: none; }
   .awalan input { padding-left: 38px; }
   .centang { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
-  .centang input { width: 20px; height: 20px; accent-color: var(--tinta); }
+  .centang input { width: 20px; height: 20px; accent-color: var(--aksen); }
   .galat { padding: 10px 12px; border-radius: 10px; background: var(--bahaya-bg); color: var(--bahaya-tx); font-weight: 600; font-size: .9rem; }
   .putar { width: 16px; height: 16px; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: putar .8s linear infinite; display: inline-block; }
   @keyframes putar { to { transform: rotate(360deg); } }
@@ -66,22 +91,24 @@
   .masuk { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
   .masuk form { width: 100%; max-width: 360px; display: grid; gap: 16px; }
   .masuk { align-content: center; }
-  .masuk h1 { margin: 0; font-size: 1.9rem; line-height: 1.1; }
+  .masuk h1 { margin: 0; font-size: 1.9rem; line-height: 1.15; }
+  .logo-masuk { width: 84px; height: 84px; border-radius: 50%; box-shadow: 0 8px 22px rgba(180,101,49,.22); }
   .masuk p { margin: -8px 0 6px; color: var(--redup); }
   .masuk .tombol { height: 48px; }
 
   /* Kepala aplikasi */
   .atas { background: var(--permukaan); border-bottom: 1px solid var(--garis); position: sticky; top: 0; z-index: 10; }
   .atas .baris { display: flex; align-items: center; gap: 12px; padding-top: 12px; padding-bottom: 6px; }
+  .logo-atas { width: 38px; height: 38px; border-radius: 50%; flex: none; object-fit: cover; }
   .merek { flex: 1; min-width: 0; line-height: 1.25; }
-  .merek strong { display: block; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .merek strong { display: block; font-family: var(--judul); font-weight: 600; font-size: 1.08rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .merek span { font-size: .8rem; color: var(--redup); }
   .tab { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .tab::-webkit-scrollbar { display: none; }
   .tab button { position: relative; border: 0; background: none; padding: 10px 12px 12px; font-weight: 700; color: var(--redup); white-space: nowrap; }
   .tab button[aria-selected="true"] { color: var(--tinta); }
-  .tab button[aria-selected="true"]::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--tinta); }
-  .tab .hitung { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--s-laba); color: #fff; font-size: .72rem; vertical-align: 1px; }
+  .tab button[aria-selected="true"]::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--aksen); }
+  .tab .hitung { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--utama-bg); color: var(--utama-tx); font-size: .72rem; vertical-align: 1px; }
   main.wadah { padding-top: 22px; padding-bottom: 64px; }
   .tab button svg { display: none; }
   /* HP: menu pindah ke bawah layar */
@@ -139,7 +166,7 @@
   .segbar { display: flex; gap: 2px; height: 28px; margin-top: 8px; }
   .segbar div { min-width: 0; border-radius: 4px; display: flex; align-items: center; padding: 0 8px; color: #fff; font-size: .8rem; font-weight: 700; white-space: nowrap; overflow: visible; }
   .segbar .biaya { background: var(--s-biaya); }
-  .segbar .laba { background: var(--s-laba); }
+  .segbar .laba { background: var(--s-laba); color: #2B1B17; }
   .segbar .kosong { background: var(--sorot); flex: 1; }
   .kalimat { margin: 0; font-size: .92rem; color: var(--redup); }
   .kalimat b { color: var(--tinta); }
@@ -155,7 +182,7 @@
   /* Grafik */
   .grafik { position: relative; width: 100%; }
   .grafik svg { display: block; width: 100%; overflow: visible; }
-  .grafik svg:focus-visible { outline: 3px solid var(--s-laba); outline-offset: 4px; border-radius: 6px; }
+  .grafik svg:focus-visible { outline: 3px solid var(--fokus); outline-offset: 4px; border-radius: 6px; }
   .grafik text { fill: var(--redup); font-family: var(--huruf); font-size: 11px; }
   .grafik .lbl-nilai { fill: var(--tinta); font-weight: 700; }
   .grafik .lbl-nama { fill: var(--tinta); font-size: 12.5px; font-weight: 600; }
@@ -196,13 +223,13 @@
   .chip-baris { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   .chip-baris::-webkit-scrollbar { display: none; }
   .chip { flex: none; height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--garis); background: var(--permukaan); font-weight: 700; font-size: .86rem; }
-  .chip[aria-pressed="true"] { background: var(--tinta); color: var(--hal); border-color: var(--tinta); }
+  .chip[aria-pressed="true"] { background: var(--utama-bg); color: var(--utama-tx); border-color: var(--utama-bg); }
   .chip small { font-weight: 600; opacity: .7; margin-left: 4px; }
   .alat-pesanan { display: flex; gap: 10px; flex-wrap: wrap; }
   .alat-pesanan input { flex: 1; min-width: 200px; }
   .daftar-pesanan { display: grid; gap: 12px; }
   .pesanan { background: var(--permukaan); border: 1px solid var(--garis); border-radius: 16px; padding: 16px; display: grid; gap: 10px; }
-  .pesanan.baru { border-left: 4px solid var(--s-laba); }
+  .pesanan.baru { border-left: 4px solid var(--utama-bg); }
   .pesanan header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .pesanan header .id { font-weight: 800; }
   .pesanan header time { color: var(--redup); font-size: .85rem; }
@@ -224,12 +251,25 @@
   .daftar-produk { display: grid; gap: 1px; background: var(--garis); border: 1px solid var(--garis); border-radius: 16px; overflow: hidden; }
   .baris-produk { all: unset; box-sizing: border-box; width: 100%; background: var(--permukaan); display: grid; grid-template-columns: 56px 1fr auto; gap: 4px 14px; align-items: center; padding: 12px 16px; cursor: pointer; }
   .baris-produk:hover { background: var(--sorot); }
-  .baris-produk:focus-visible { outline: 3px solid var(--s-laba); outline-offset: -3px; }
+  .baris-produk:focus-visible { outline: 3px solid var(--fokus); outline-offset: -3px; }
   .thumb { grid-row: span 2; width: 56px; height: 56px; border-radius: 12px; background: var(--sorot); object-fit: cover; display: grid; place-items: center; font-weight: 800; color: var(--redup); overflow: hidden; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; }
   .baris-produk .nm { font-weight: 700; min-width: 0; }
   .baris-produk .nm small { display: block; font-weight: 500; color: var(--redup); font-size: .82rem; }
   .lencana { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--sorot); font-size: .72rem; font-weight: 700; color: var(--redup); vertical-align: 2px; }
+  .lencana.label { background: #FDE9D3; color: #7A4016; }
+  .pilih-label { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pilih-label .chip:disabled { opacity: .45; cursor: not-allowed; }
+  .info-unggah { margin: 0; font-size: .8rem; color: var(--redup); }
+  .info-unggah.ok { color: var(--naik); font-weight: 600; }
+  .logo-edit { display: grid; grid-template-columns: 88px 1fr; gap: 14px; align-items: center; }
+  .logo-edit .pratinjau { width: 88px; height: 88px; border-radius: 50%; overflow: hidden; background: var(--sorot); }
+  .logo-edit .pratinjau img { width: 100%; height: 100%; object-fit: cover; }
+  .testi-edit { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--sorot); }
+  .testi-edit .testi-baris { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; }
+  .testi-edit .hapus { width: 40px; height: 42px; border: 0; border-radius: 10px; background: none; color: var(--redup); display: grid; place-items: center; }
+  .testi-edit .hapus svg { width: 18px; height: 18px; }
+  .testi-edit .hitung-huruf { justify-self: end; font-size: .76rem; color: var(--redup); }
   .baris-produk .hrg { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
   .baris-produk .ekon { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: .84rem; color: var(--redup); }
   .baris-produk .ekon b { color: var(--tinta); font-variant-numeric: tabular-nums; }
@@ -293,6 +333,7 @@
   .akun .aksi-akun .tombol { height: 34px; padding: 0 12px; font-size: .82rem; }
   .peran { padding: 2px 9px; border-radius: 999px; font-size: .74rem; font-weight: 700; background: var(--sorot); }
   .peran.admin { background: var(--utama-bg); color: var(--utama-tx); }
+  @media (prefers-color-scheme: dark) { .lencana.label { background: #4A3022; color: #F6D2B0; } }
   .baris-reset { display: flex; gap: 8px; }
   .baris-reset input { flex: 1; min-width: 0; }
   .stepper-stok { display: grid; grid-template-columns: 48px 1fr 48px; gap: 8px; }
@@ -307,6 +348,7 @@
 <!-- ================= MASUK ================= -->
 <section class="masuk" id="layarMasuk" hidden>
   <form id="formMasuk" novalidate>
+    <img class="logo-masuk" id="logoMasuk" src="gambar/logo-192.webp" alt="" width="84" height="84">
     <h1 id="masukNama">Toko</h1>
     <p>Masuk sebagai admin atau staff.</p>
     <div class="medan">
@@ -339,6 +381,7 @@
 <div id="aplikasi" hidden>
   <header class="atas">
     <div class="wadah baris">
+      <img class="logo-atas" id="logoAtas" src="gambar/logo-96.webp" alt="" width="38" height="38">
       <div class="merek"><strong id="namaUsaha">Toko</strong><span id="infoAkun">Pintu belakang</span></div>
       <a class="tombol tipis" id="lihatToko" target="_blank" rel="noopener">Lihat toko</a>
       <button class="tombol tipis" type="button" id="btnKeluar">Keluar</button>
@@ -421,11 +464,24 @@
           <div class="medan"><label for="sJam">Jam buka</label><input type="text" id="sJam" maxlength="100" placeholder="Senin–Sabtu, 08.00–17.00"></div>
         </div>
         <div class="grid-set dua-kolom">
-          <div class="medan"><span class="label">Warna utama</span>
-            <div class="warna"><input type="color" id="sWarna" aria-label="Warna utama"><span class="contoh" id="contohWarna">Tombol toko</span></div>
-          </div>
-          <div class="medan"><label for="sLogo">Logo</label>
-            <div class="tautan-baris"><input type="url" id="sLogo" placeholder="https://… (opsional)"><span class="tombol berkas">Unggah<input type="file" id="sLogoFile" accept="image/*" aria-label="Unggah logo"></span></div>
+          <div class="medan"><label for="sIg">Instagram</label>
+            <div class="awalan"><span>@</span><input type="text" id="sIg" maxlength="60" placeholder="namatoko" autocapitalize="none" spellcheck="false"></div>
+            <span class="bantu">Tampil di atas dan bawah halaman toko.</span></div>
+          <div class="medan"><label for="sPengumuman">Bar pengumuman (opsional)</label>
+            <input type="text" id="sPengumuman" maxlength="140" placeholder="Fresh baked setiap pagi. Custom cake dipesan H-2.">
+            <span class="bantu">Satu kalimat di paling atas toko. Kosongkan untuk menyembunyikan.</span></div>
+        </div>
+        <div class="medan"><span class="label">Logo</span>
+          <div class="logo-edit">
+            <div class="pratinjau" id="pratLogo"></div>
+            <div class="tumpuk">
+              <div style="display:flex;flex-wrap:wrap;gap:8px">
+                <span class="tombol berkas"><span id="labelLogo">Unggah logo</span><input type="file" id="sLogoFile" accept="image/jpeg,image/png,image/webp" aria-label="Unggah logo"></span>
+                <button class="tombol tipis" type="button" id="btnLogoBawaan">Pakai logo bawaan</button>
+              </div>
+              <input type="url" id="sLogo" placeholder="atau tempel link gambar https://…" aria-label="Link logo">
+              <p class="info-unggah" id="infoLogo">Logo tampil berbentuk lingkaran, jadi pakai gambar persegi. JPG, PNG, atau WEBP sampai 15 MB; otomatis dikecilkan ke 512 px, maks. 120 KB.</p>
+            </div>
           </div>
         </div>
         <h2>Cara pesan</h2>
@@ -449,6 +505,7 @@
               <button class="tombol tipis bahaya" type="button" id="btnHapusQris" hidden>Hapus gambar QRIS</button>
             </div>
           </div>
+          <p class="info-unggah" id="infoQris">Otomatis dikecilkan ke 1200 px (maks. 600 KB) dan disimpan tanpa kompresi buram supaya kodenya tetap bisa dipindai.</p>
           <span class="bantu" style="font-size:.8rem;color:var(--redup)">Pakai QRIS dari aplikasi bank/e-wallet merchant-mu. Pembeli memasukkan nominal sendiri; cek uang masuk di aplikasi itu.</span>
         </div>
         <div class="metode">
@@ -460,6 +517,15 @@
         <p class="keterangan-data" id="infoBayar" role="status" style="margin:0"></p>
         <div class="galat" id="galatSetelan" role="alert" hidden></div>
         <div><button class="tombol utama" type="submit" id="btnSimpanSetelan">Simpan pengaturan</button></div>
+      </form>
+
+      <form class="kartu grid-set" id="formTestimoni" novalidate>
+        <h2>Testimoni pembeli</h2>
+        <p class="keterangan-data" style="margin:-6px 0 0">Salin dari ulasan asli pembeli, misalnya chat WhatsApp atau komentar Instagram. Tampil di bagian "Kata pembeli" di toko. Maksimal 10.</p>
+        <div class="tumpuk" id="daftarTestiEdit"></div>
+        <div><button class="tombol" type="button" id="btnTambahTesti">Tambah testimoni</button></div>
+        <div class="galat" id="galatTesti" role="alert" hidden></div>
+        <div><button class="tombol utama" type="submit" id="btnSimpanTesti">Simpan testimoni</button></div>
       </form>
 
       <div class="kartu grid-set">
@@ -669,11 +735,19 @@
     wa: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 15l-1.4 5 5.1-1.3A9.9 9.9 0 1 0 12.04 2zm0 18.1a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3a8.2 8.2 0 1 1 6.9 3.8zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.3.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>'
   };
   function warnaVar(nama) { return getComputedStyle(document.documentElement).getPropertyValue(nama).trim(); }
+  /** Logo toko: link dari Pengaturan, atau logo bawaan di GitHub. */
+  function srcLogo(u, lebar) {
+    var m = /^https:\/\/drive\.google\.com\/thumbnail\?id=([\w-]+)/.exec(u || '');
+    if (m) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w' + (lebar * 2);
+    if (/^(https:|data:image\/)/.test(u || '')) return u;
+    return 'gambar/logo-' + (lebar > 100 ? 384 : 96) + '.webp';
+  }
+  var LABEL_PRODUK = ['Andalan', 'Baru', 'Fresh Baked', 'Less Sugar', 'Pre-order'];
 
   /* ================= Status ================= */
   var A = {
     token: null, akun: null, setelan: {}, produk: [], tautan: {}, eksporOtomatis: false, akunDaftar: null,
-    stat: null, tab: 'ringkasan',
+    stat: null, tab: 'ringkasan', testi: [],
     pesanan: { status: 'Semua', bayar: '', daftar: [], jumlah: {}, cari: '' },
     urutProduk: 'penjualan'
   };
@@ -687,6 +761,8 @@
     $('formLupa').hidden = true; $('formMasuk').hidden = false;
     var nm = null; try { nm = localStorage.getItem('toko-nama'); } catch (e) { /* abaikan */ }
     $('masukNama').textContent = nm || 'Pintu belakang';
+    var lg = ''; try { lg = localStorage.getItem('toko-logo') || ''; } catch (e) { /* abaikan */ }
+    $('logoMasuk').src = srcLogo(lg, 192);
     $('galatMasuk').hidden = !pesan;
     if (pesan) $('galatMasuk').textContent = pesan;
     setTimeout(function () { ($('inUser').value ? $('inPassword') : $('inUser')).focus(); }, 30);
@@ -761,7 +837,8 @@
       $('layarMasuk').hidden = true;
       $('aplikasi').hidden = false;
       $('namaUsaha').textContent = A.setelan.nama_usaha;
-      try { localStorage.setItem('toko-nama', A.setelan.nama_usaha); } catch (e) { /* abaikan */ }
+      $('logoAtas').src = srcLogo(A.setelan.logo_url, 96);
+      try { localStorage.setItem('toko-nama', A.setelan.nama_usaha); localStorage.setItem('toko-logo', A.setelan.logo_url || ''); } catch (e) { /* abaikan */ }
       $('infoAkun').textContent = A.akun.nama + ', ' + (admin() ? 'Admin' : 'Staff');
       document.title = 'Pintu belakang · ' + A.setelan.nama_usaha;
       $('lihatToko').hidden = !A.tautan.toko;
@@ -1346,6 +1423,7 @@
       w.appendChild(el('button', { type: 'button', class: 'baris-produk', onclick: function () { if (admin()) bukaEditor(p); else bukaStok(p); } },
         thumb,
         el('span', { class: 'nm' }, p.nama, p.aktif ? null : el('span', { class: 'lencana', text: 'Disembunyikan' }),
+          (p.label || []).map(function (l) { return el('span', { class: 'lencana label', text: l }); }),
           el('small', { text: [p.kategori, p.stok === null ? 'Stok tidak dibatasi' : 'Stok ' + p.stok, p.varian.length ? p.varian.length + ' varian' : ''].filter(Boolean).join(', ') })),
         el('span', { class: 'hrg', text: rp(p.harga) }),
         !admin() ? null : el('span', { class: 'ekon' },
@@ -1405,7 +1483,18 @@
     p = p || { id: '', nama: '', kategori: '', harga: '', biaya: '', stok: null, varian: [], gambar: '', deskripsi: '', aktif: true, rincian: [], urutan: A.produk.length + 1 };
     var modeRincian = p.rincian && p.rincian.length > 0;
     var rincian = (p.rincian || []).map(function (r) { return { nama: r.nama, biaya: r.biaya }; });
-    var gambar = p.gambar || '';
+    var gambar = p.gambar || '', pratinjau = p.pratinjau || '';
+    var label = (p.label || []).slice();
+    var wadahLabel = el('div', { class: 'pilih-label', role: 'group', 'aria-labelledby': 'judulLabel' });
+    function renderLabel() {
+      wadahLabel.innerHTML = '';
+      LABEL_PRODUK.forEach(function (l) {
+        var on = label.indexOf(l) > -1;
+        wadahLabel.appendChild(el('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), text: l, disabled: !on && label.length >= 2,
+          onclick: function () { if (on) label.splice(label.indexOf(l), 1); else label.push(l); renderLabel(); } }));
+      });
+    }
+    renderLabel();
 
     var d = $('dialogProduk'); d.innerHTML = '';
     var inNama = el('input', { type: 'text', id: 'eNama', maxlength: '100', value: p.nama, required: true });
@@ -1429,16 +1518,20 @@
       else prat.textContent = 'Belum ada foto';
     }
     segarFoto();
-    inUrl.addEventListener('change', function () { gambar = this.value.trim(); segarFoto(); });
-    var inFile = el('input', { type: 'file', accept: 'image/*', 'aria-label': 'Unggah foto produk' });
-    var labelUnggah = el('span', { text: 'Unggah foto' });
+    inUrl.addEventListener('change', function () { gambar = this.value.trim(); pratinjau = ''; segarFoto(); });
+    var inFile = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/heic', 'aria-label': 'Unggah foto produk' });
+    var labelUnggah = el('span', { text: gambar ? 'Ganti foto' : 'Unggah foto' });
     var tombolFile = el('span', { class: 'tombol berkas' }, labelUnggah, inFile);
+    var infoFoto = el('p', { class: 'info-unggah', text: BATAS_GAMBAR.produk.ket });
     inFile.addEventListener('change', function () {
       var f = this.files && this.files[0]; if (!f) return;
-      labelUnggah.textContent = 'Mengunggah…';
-      unggahGambar(f).then(function (url) { gambar = url; inUrl.value = url; segarFoto(); toast('Foto tersimpan di Google Drive.'); })
-        .catch(function (e) { toast(pesanGalat(e)); })
-        .then(function () { labelUnggah.textContent = 'Unggah foto'; inFile.value = ''; });
+      labelUnggah.textContent = 'Mengompres…';
+      unggahGambar(f, 'produk', function (t) { labelUnggah.textContent = t; }).then(function (r) {
+        gambar = r.url; pratinjau = r.pratinjau; inUrl.value = r.url; segarFoto();
+        infoFoto.textContent = r.info; infoFoto.className = 'info-unggah ok';
+        toast('Foto tersimpan. Klik Simpan produk.');
+      }).catch(function (e) { if (pesanGalat(e) !== 'SESI_HABIS') { infoFoto.textContent = pesanGalat(e); infoFoto.className = 'info-unggah'; toast(pesanGalat(e)); } })
+        .then(function () { labelUnggah.textContent = gambar ? 'Ganti foto' : 'Unggah foto'; inFile.value = ''; });
     });
 
     // Biaya produksi
@@ -1499,7 +1592,8 @@
         rincian: modeRincian ? rincian.filter(function (r) { return String(r.nama).trim() || Number(r.biaya); }).map(function (r) { return { nama: String(r.nama).trim(), biaya: Number(r.biaya) || 0 }; }) : [],
         stok: inStok.value === '' ? '' : Number(inStok.value),
         varian: inVarian.value.split(',').map(function (v) { return v.trim(); }).filter(Boolean),
-        gambar: gambar, deskripsi: inDesk.value, urutan: Number(inUrut.value) || 0, aktif: inAktif.checked
+        gambar: gambar, deskripsi: inDesk.value, urutan: Number(inUrut.value) || 0, aktif: inAktif.checked,
+        label: label.slice(), pratinjau: gambar ? pratinjau : ''
       };
       var salah = !data.nama ? 'Isi nama produk.' : (!(data.harga >= 0) ? 'Isi harga jual.' : '');
       if (salah) { galat.textContent = salah; galat.hidden = false; return; }
@@ -1513,6 +1607,7 @@
     } },
       el('h2', { id: 'judulEditor', text: baru ? 'Produk baru' : 'Ubah produk' }),
       el('div', { class: 'foto-edit' }, prat, el('div', { class: 'aksi' }, tombolFile, inUrl)),
+      infoFoto,
       el('div', { class: 'medan' }, el('label', { for: 'eNama', text: 'Nama produk' }), inNama),
       el('div', { class: 'dua' },
         el('div', { class: 'medan' }, el('label', { for: 'eHarga', text: 'Harga jual' }), el('div', { class: 'awalan' }, el('span', { text: 'Rp' }), inHarga)),
@@ -1528,6 +1623,8 @@
         el('div', { class: 'medan' }, el('label', { for: 'eUrut', text: 'Urutan tampil' }), inUrut)),
       el('div', { class: 'medan' }, el('label', { for: 'eVarian', text: 'Varian (opsional)' }), inVarian, el('span', { class: 'bantu', text: 'Pisahkan dengan koma. Semua varian berharga sama.' })),
       el('div', { class: 'medan' }, el('label', { for: 'eDesk', text: 'Deskripsi' }), inDesk),
+      el('div', { class: 'medan' }, el('span', { class: 'label', id: 'judulLabel', text: 'Label di foto (maksimal 2)' }), wadahLabel,
+        el('span', { class: 'bantu', text: 'Label "Terlaris" muncul sendiri untuk produk yang paling banyak terjual dalam 30 hari terakhir (minimal 3).' })),
       el('label', { class: 'centang' }, inAktif, 'Tampilkan di toko'),
       galat,
       el('div', { class: 'kaki-dialog' },
@@ -1554,27 +1651,86 @@
     setTimeout(function () { inNama.focus(); }, 30);
   }
 
-  function unggahGambar(file, tajam) {
-    return new Promise(function (resolve, reject) {
-      if (!/^image\//.test(file.type)) { reject(new Error('Pilih file gambar.')); return; }
-      var baca = new FileReader();
-      baca.onerror = function () { reject(new Error('Foto tidak bisa dibaca.')); };
-      baca.onload = function () {
-        var img = new Image();
-        img.onerror = function () { reject(new Error('Format foto tidak didukung. Gunakan JPG atau PNG.')); };
-        img.onload = function () {
-          var maks = tajam ? 1600 : 1200, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, maks / Math.max(w, h));
-          var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
-          var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-          ctx.drawImage(img, 0, 0, c.width, c.height);
-          var mime = tajam ? 'image/png' : 'image/jpeg';
-          var dataUrl = tajam ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.84);
-          apiA('apiUnggahFoto', dataUrl.split(',')[1], mime, tajam ? 'qris' : file.name.replace(/\.[^.]+$/, ''))
-            .then(function (r) { resolve(r.url); }).catch(reject);
-        };
-        img.src = baca.result;
-      };
-      baca.readAsDataURL(file);
+  /* ================= UNGGAH GAMBAR =================
+   * Gambar dikecilkan & dikompres di perangkat admin SEBELUM dikirim, supaya
+   * unggahan cepat walau sinyal lemah dan pembeli tidak mengunduh file besar.
+   * Server menolak file yang tetap melewati batas.                          */
+  var MAKS_ASLI = 15 * 1024 * 1024;
+  var BATAS_GAMBAR = {
+    produk: { sisi: 1080, maksKB: 250, format: 'image/webp', cadangan: 'image/jpeg', mutu: [0.82, 0.74, 0.66, 0.58], minSisi: 300, latar: '#ffffff', mini: true,
+      ket: 'JPG, PNG, atau WEBP sampai 15 MB. Otomatis dikecilkan ke 1080 px dan di bawah 250 KB. Sisi terpendek minimal 300 px.' },
+    logo: { sisi: 512, maksKB: 120, format: 'image/webp', cadangan: 'image/png', mutu: [0.86, 0.78, 0.7], minSisi: 120, latar: null, mini: false },
+    qris: { sisi: 1200, maksKB: 600, format: 'image/png', cadangan: 'image/png', mutu: [1], minSisi: 300, latar: '#ffffff', mini: false }
+  };
+  function ukuranTeks(b) {
+    return b >= 1048576 ? (b / 1048576).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  }
+  function bacaGambar(file) {
+    return new Promise(function (ok, gagal) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); ok(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); gagal(new Error('Gambar tidak bisa dibuka. Pakai foto JPG, PNG, atau WEBP (foto HEIC iPhone: kirim lewat WhatsApp ke diri sendiri dulu, lalu simpan).')); };
+      img.src = url;
+    });
+  }
+  function gambarKeBlob(img, w, h, format, mutu, latar) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var ctx = c.getContext('2d');
+    if (latar) { ctx.fillStyle = latar; ctx.fillRect(0, 0, w, h); }
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+    return new Promise(function (ok) { c.toBlob(function (b) { ok(b); }, format, mutu); });
+  }
+  /** Pratinjau mini (±24 px) yang tampil buram selagi foto asli dimuat di toko. */
+  function buatPratinjau(img) {
+    var k = 24 / Math.max(img.naturalWidth, img.naturalHeight);
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    var d = c.toDataURL('image/webp', 0.5);
+    if (d.indexOf('data:image/webp') !== 0) d = c.toDataURL('image/jpeg', 0.5);
+    return d.length <= 3000 ? d : '';
+  }
+  function kompresGambar(file, jenis) {
+    var B = BATAS_GAMBAR[jenis];
+    if (file.size > MAKS_ASLI) return Promise.reject(new Error('File ' + ukuranTeks(file.size) + ' terlalu besar. Maksimal 15 MB.'));
+    if (file.type && !/^image\/(jpeg|png|webp|heic|heif|gif|bmp)$/.test(file.type)) return Promise.reject(new Error('Pilih file gambar JPG, PNG, atau WEBP.'));
+    return bacaGambar(file).then(function (img) {
+      var w0 = img.naturalWidth, h0 = img.naturalHeight;
+      if (Math.min(w0, h0) < B.minSisi) throw new Error('Gambar terlalu kecil (' + w0 + '×' + h0 + ' px). Sisi terpendek minimal ' + B.minSisi + ' px supaya tidak buram.');
+      var skala = [1, 0.85, 0.72, 0.6], percobaan = [];
+      skala.forEach(function (s) { B.mutu.forEach(function (q) { percobaan.push([s, q]); }); });
+      var format = B.format;
+      function coba(i) {
+        if (i >= percobaan.length) throw new Error('Gambar masih di atas ' + B.maksKB + ' KB setelah dikecilkan. Coba gambar lain.');
+        var k = Math.min(1, B.sisi / Math.max(w0, h0)) * percobaan[i][0];
+        var w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+        return gambarKeBlob(img, w, h, format, percobaan[i][1], B.latar).then(function (blob) {
+          if (!blob) throw new Error('Gambar tidak bisa diproses di browser ini.');
+          if (blob.type !== format) { format = B.cadangan; return coba(i); } // browser belum bisa membuat WEBP
+          if (blob.size > B.maksKB * 1024) return coba(i + 1);
+          return { blob: blob, w: w, h: h, pratinjau: B.mini ? buatPratinjau(img) : '' };
+        });
+      }
+      return coba(0);
+    });
+  }
+  /** jenis: 'produk' | 'logo' | 'qris'. Hasil: { url, pratinjau, info } */
+  function unggahGambar(file, jenis, kabar) {
+    return kompresGambar(file, jenis).then(function (h) {
+      if (kabar) kabar('Mengunggah ' + ukuranTeks(h.blob.size) + '…');
+      return new Promise(function (ok, gagal) {
+        var baca = new FileReader();
+        baca.onerror = function () { gagal(new Error('Gambar tidak bisa dibaca.')); };
+        baca.onload = function () { ok(baca.result); };
+        baca.readAsDataURL(h.blob);
+      }).then(function (dataUrl) {
+        return apiA('apiUnggahFoto', dataUrl.split(',')[1], h.blob.type, (file.name || 'gambar').replace(/\.[^.]+$/, ''), jenis);
+      }).then(function (r) {
+        return { url: r.url, pratinjau: h.pratinjau,
+          info: 'Dikompres: ' + ukuranTeks(file.size) + ' jadi ' + ukuranTeks(h.blob.size) + ' (' + h.w + '×' + h.h + ' px).' };
+      });
     });
   }
 
@@ -1584,8 +1740,11 @@
     $('sNama').value = s.nama_usaha || ''; $('sWa').value = s.no_whatsapp ? '0' + String(s.no_whatsapp).replace(/^62/, '') : '';
     $('sTagline').value = s.tagline || ''; $('sDeskripsi').value = s.deskripsi || '';
     $('sAlamat').value = s.alamat || ''; $('sJam').value = s.jam_buka || '';
-    $('sWarna').value = /^#[0-9a-f]{6}$/i.test(s.warna_utama) ? s.warna_utama : '#e8a317';
-    $('sLogo').value = s.logo_url || '';
+    $('sIg').value = s.instagram || ''; $('sPengumuman').value = s.pengumuman || '';
+    $('sLogo').value = s.logo_url || ''; pratinjauLogo();
+    try { A.testi = JSON.parse(s.testimoni || '[]'); } catch (e) { A.testi = []; }
+    if (!Array.isArray(A.testi)) A.testi = [];
+    renderTestiEdit();
     $('sBuka').checked = /^ya$/i.test(s.toko_buka); $('sPesanTutup').value = s.pesan_tutup || '';
     $('sAntar').checked = /^ya$/i.test(s.opsi_diantar); $('sAmbil').checked = /^ya$/i.test(s.opsi_ambil);
     $('sCatatan').value = s.catatan_checkout || '';
@@ -1594,7 +1753,6 @@
     $('sCod').checked = /^ya$/i.test(s.bayar_cod); $('sBayarWa').checked = /^ya$/i.test(s.bayar_wa);
     infoBayar();
     $('medanPesanTutup').hidden = $('sBuka').checked;
-    contohWarna();
     $('lToko').value = A.tautan.toko || 'Isi Link toko publik di atas, lalu Simpan.';
     $('lApi').value = A.tautan.api || 'Belum ada. Di Apps Script: Deploy > New deployment > Web app.';
     $('lAdmin').value = A.tautan.admin || '';
@@ -1605,10 +1763,52 @@
     });
     $('sOtomatis').checked = !!A.eksporOtomatis;
   }
-  function contohWarna() {
-    var w = $('sWarna').value; $('contohWarna').style.background = w; $('contohWarna').style.color = teksUntuk(w);
+  function pratinjauLogo() {
+    var w = $('pratLogo'); w.innerHTML = '';
+    w.appendChild(el('img', { src: srcLogo($('sLogo').value.trim(), 96), alt: 'Pratinjau logo', referrerpolicy: 'no-referrer',
+      onerror: function () { this.src = 'gambar/logo-192.webp'; } }));
+    $('btnLogoBawaan').hidden = !$('sLogo').value.trim();
   }
-  $('sWarna').addEventListener('input', contohWarna);
+  $('sLogo').addEventListener('change', pratinjauLogo);
+  $('btnLogoBawaan').addEventListener('click', function () { $('sLogo').value = ''; pratinjauLogo(); toast('Logo bawaan dipakai. Klik Simpan pengaturan.'); });
+
+  /* ---------- Testimoni ---------- */
+  function renderTestiEdit() {
+    var w = $('daftarTestiEdit'); w.innerHTML = '';
+    if (!A.testi.length) w.appendChild(el('p', { class: 'keterangan-data', style: 'margin:0', text: 'Belum ada testimoni. Bagian "Kata pembeli" tidak tampil di toko sampai ada minimal satu.' }));
+    A.testi.forEach(function (t, i) {
+      var n = el('input', { type: 'text', maxlength: '40', value: t.nama || '', placeholder: 'Nama pembeli', 'aria-label': 'Nama pembeli ' + (i + 1) });
+      var k = el('input', { type: 'text', maxlength: '40', value: t.ket || '', placeholder: 'Kota atau keterangan', 'aria-label': 'Keterangan ' + (i + 1) });
+      var isi = el('textarea', { maxlength: '280', placeholder: 'Isi ulasan, salin apa adanya', 'aria-label': 'Isi testimoni ' + (i + 1), style: 'min-height:96px' });
+      isi.value = t.isi || '';
+      var hitung = el('span', { class: 'hitung-huruf', text: isi.value.length + '/280' });
+      n.addEventListener('input', function () { t.nama = this.value; });
+      k.addEventListener('input', function () { t.ket = this.value; });
+      isi.addEventListener('input', function () { t.isi = this.value; hitung.textContent = this.value.length + '/280'; });
+      w.appendChild(el('div', { class: 'testi-edit' },
+        el('div', { class: 'testi-baris' }, n, k, el('button', { type: 'button', class: 'hapus', 'aria-label': 'Hapus testimoni ' + (i + 1), html: IKON.x,
+          onclick: function () { A.testi.splice(i, 1); renderTestiEdit(); } })),
+        isi, hitung));
+    });
+    $('btnTambahTesti').disabled = A.testi.length >= 10;
+  }
+  $('btnTambahTesti').addEventListener('click', function () {
+    if (A.testi.length >= 10) return;
+    A.testi.push({ nama: '', ket: '', isi: '' }); renderTestiEdit();
+    var t = $('daftarTestiEdit').querySelectorAll('input[type=text]'); if (t.length) t[t.length - 2].focus();
+  });
+  $('formTestimoni').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var g = $('galatTesti'); g.hidden = true;
+    var data = A.testi.map(function (t) { return { nama: String(t.nama || '').trim(), ket: String(t.ket || '').trim(), isi: String(t.isi || '').trim() }; })
+      .filter(function (t) { return t.nama || t.ket || t.isi; });
+    var kosong = data.filter(function (t) { return !t.isi; })[0];
+    if (kosong) { g.textContent = 'Isi ulasan dari ' + (kosong.nama || 'pembeli') + ' masih kosong.'; g.hidden = false; return; }
+    var selesai = sibuk($('btnSimpanTesti'), 'Menyimpan…');
+    apiA('apiSimpanSetelan', { testimoni: data }).then(function (s) {
+      A.setelan = s; isiSetelan(); toast(data.length ? 'Testimoni disimpan (' + data.length + ').' : 'Testimoni dikosongkan.');
+    }).catch(function (err) { if (pesanGalat(err) !== 'SESI_HABIS') { g.textContent = pesanGalat(err); g.hidden = false; } }).then(selesai);
+  });
   $('btnSimpanUrl').addEventListener('click', function () {
     var v = $('sUrlPublik').value.trim();
     if (v && !/^https:\/\//i.test(v)) { toast('Link harus diawali https://'); return; }
@@ -1648,18 +1848,24 @@
   $('btnHapusQris').addEventListener('click', function () { $('sQrisUrl').value = ''; $('sQris').checked = false; pratinjauQris(); toast('Gambar QRIS dilepas. Klik Simpan pengaturan.'); });
   $('sQrisFile').addEventListener('change', function () {
     var f = this.files && this.files[0], inp = this; if (!f) return;
-    $('labelQris').textContent = 'Mengunggah…';
-    unggahGambar(f, true).then(function (url) {
-      $('sQrisUrl').value = url; $('sQris').checked = true; pratinjauQris();
+    $('labelQris').textContent = 'Mengompres…';
+    unggahGambar(f, 'qris', function (t) { $('labelQris').textContent = t; }).then(function (r) {
+      $('sQrisUrl').value = r.url; $('sQris').checked = true; pratinjauQris();
+      $('infoQris').textContent = r.info; $('infoQris').className = 'info-unggah ok';
       toast('Gambar QRIS terunggah. Klik Simpan pengaturan.');
-    }).catch(function (e) { toast(pesanGalat(e)); pratinjauQris(); }).then(function () { inp.value = ''; });
+    }).catch(function (e) { if (pesanGalat(e) !== 'SESI_HABIS') { $('infoQris').textContent = pesanGalat(e); $('infoQris').className = 'info-unggah'; toast(pesanGalat(e)); } pratinjauQris(); })
+      .then(function () { inp.value = ''; });
   });
   $('sBuka').addEventListener('change', function () { $('medanPesanTutup').hidden = this.checked; });
   $('sLogoFile').addEventListener('change', function () {
     var f = this.files && this.files[0], inp = this; if (!f) return;
-    toast('Mengunggah logo…');
-    unggahGambar(f).then(function (url) { $('sLogo').value = url; toast('Logo terunggah. Klik Simpan pengaturan.'); })
-      .catch(function (e) { toast(pesanGalat(e)); }).then(function () { inp.value = ''; });
+    $('labelLogo').textContent = 'Mengompres…';
+    unggahGambar(f, 'logo', function (t) { $('labelLogo').textContent = t; }).then(function (r) {
+      $('sLogo').value = r.url; pratinjauLogo();
+      $('infoLogo').textContent = r.info; $('infoLogo').className = 'info-unggah ok';
+      toast('Logo terunggah. Klik Simpan pengaturan.');
+    }).catch(function (e) { if (pesanGalat(e) !== 'SESI_HABIS') { $('infoLogo').textContent = pesanGalat(e); $('infoLogo').className = 'info-unggah'; toast(pesanGalat(e)); } })
+      .then(function () { inp.value = ''; $('labelLogo').textContent = 'Unggah logo'; });
   });
   $('formSetelan').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -1672,13 +1878,15 @@
     var selesai = sibuk($('btnSimpanSetelan'), 'Menyimpan…');
     apiA('apiSimpanSetelan', {
       nama_usaha: $('sNama').value, no_whatsapp: $('sWa').value, tagline: $('sTagline').value, deskripsi: $('sDeskripsi').value,
-      alamat: $('sAlamat').value, jam_buka: $('sJam').value, warna_utama: $('sWarna').value, logo_url: $('sLogo').value.trim(),
+      alamat: $('sAlamat').value, jam_buka: $('sJam').value, logo_url: $('sLogo').value.trim(),
+      instagram: $('sIg').value.trim(), pengumuman: $('sPengumuman').value,
       toko_buka: $('sBuka').checked, pesan_tutup: $('sPesanTutup').value, opsi_diantar: $('sAntar').checked,
       opsi_ambil: $('sAmbil').checked, catatan_checkout: $('sCatatan').value,
       bayar_qris: $('sQris').checked, qris_url: $('sQrisUrl').value.trim(), bayar_transfer: $('sTransfer').checked,
       rekening: $('sRekening').value, bayar_cod: $('sCod').checked, bayar_wa: $('sBayarWa').checked
     }).then(function (s) {
-      A.setelan = s; isiSetelan(); $('namaUsaha').textContent = s.nama_usaha;
+      A.setelan = s; isiSetelan(); $('namaUsaha').textContent = s.nama_usaha; $('logoAtas').src = srcLogo(s.logo_url, 96);
+      try { localStorage.setItem('toko-nama', s.nama_usaha); localStorage.setItem('toko-logo', s.logo_url || ''); } catch (e2) { /* abaikan */ }
       toast('Pengaturan disimpan. Muat ulang halaman toko untuk melihat perubahan.');
     }).catch(function (err) { if (pesanGalat(err) !== 'SESI_HABIS') { g.textContent = pesanGalat(err); g.hidden = false; } }).then(selesai);
   });
@@ -1871,6 +2079,9 @@
   else tampilMasuk('');
   // Perbarui jumlah pesanan baru tiap 2 menit selama halaman terbuka
   setInterval(function () { if (A.token && !document.hidden && !$('aplikasi').hidden) muatPesanan(true); }, 120000);
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !window.__MOCK__) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
 })();
 </script>
 </body>
