@@ -79,10 +79,29 @@
   textarea { min-height: 80px; resize: vertical; }
   input:focus, textarea:focus, select:focus { outline: none; border-color: var(--tinta); }
   .awalan { position: relative; }
-  .awalan span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--redup); font-weight: 600; pointer-events: none; }
+  .awalan span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--redup); font-weight: 600; pointer-events: none; z-index: 1; }
   .awalan input { padding-left: 38px; }
   .centang { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
-  .centang input { width: 20px; height: 20px; accent-color: var(--aksen); }
+  /* Kotak centang bertema: pink dengan centang cokelat, sama di mode terang & gelap */
+  .centang input[type=checkbox] { -webkit-appearance: none; appearance: none; flex: none; width: 22px; height: 22px; margin: 0;
+    border: 2px solid var(--sumbu); border-radius: 7px; background: var(--permukaan) center / 16px 16px no-repeat; cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease; }
+  .centang input[type=checkbox]:hover { border-color: var(--utama-bg); }
+  .centang input[type=checkbox]:checked { background-color: var(--utama-bg); border-color: var(--utama-bg);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232B1B17' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+  .centang input[type=checkbox]:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
+  .centang input[type=checkbox]:disabled { opacity: .5; cursor: not-allowed; }
+  /* Kolom angka: tampil 95.000, tombol naik/turun bertema menggantikan panah bawaan browser */
+  .kolom-angka { position: relative; display: block; }
+  .kolom-angka input { padding-right: 42px; }
+  .kolom-angka.polos input { padding-right: 12px; }
+  .pemutar { position: absolute; top: 5px; bottom: 5px; right: 5px; width: 28px; display: grid; grid-template-rows: 1fr 1fr; gap: 2px; }
+  .pemutar button { border: 0; padding: 0; border-radius: 6px; background: var(--sorot); color: var(--aksen-teks); display: grid; place-items: center; cursor: pointer; }
+  .pemutar button:first-child { border-radius: 7px 7px 3px 3px; }
+  .pemutar button:last-child { border-radius: 3px 3px 7px 7px; }
+  .pemutar button:hover { background: var(--utama-bg); color: var(--utama-tx); }
+  .pemutar button:active { transform: scale(.94); }
+  .pemutar svg { width: 12px; height: 12px; }
   .galat { padding: 10px 12px; border-radius: 10px; background: var(--bahaya-bg); color: var(--bahaya-tx); font-weight: 600; font-size: .9rem; }
   .putar { width: 16px; height: 16px; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: putar .8s linear infinite; display: inline-block; }
   @keyframes putar { to { transform: rotate(360deg); } }
@@ -680,6 +699,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var NS = 'http://www.w3.org/2000/svg';
   function rp(n) { return (n < 0 ? '-' : '') + 'Rp' + Math.round(Math.abs(n || 0)).toLocaleString('id-ID'); }
+  function angkaId(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
   function persen(x, d) { return (x * 100).toLocaleString('id-ID', { maximumFractionDigits: d === undefined ? 1 : d, minimumFractionDigits: 0 }) + '%'; }
   function ringkasAngka(n) {
     var a = Math.abs(n), s;
@@ -763,6 +783,59 @@
     return 'gambar/logo-' + (lebar > 100 ? 384 : 96) + '.webp';
   }
   var LABEL_PRODUK = ['Andalan', 'Baru', 'Fresh Baked', 'Less Sugar', 'Pre-order'];
+
+  /* ---------- Kolom angka bergaya Indonesia (95.000) ---------- */
+  var PANAH_NAIK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>';
+  var PANAH_TURUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  function formatAngka(v) {
+    var d = String(v === null || v === undefined ? '' : v).replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
+    return d === '' ? '' : Number(d).toLocaleString('id-ID');
+  }
+  /** Nilai angka dari kolom: Number, atau '' bila kosong. */
+  function nilaiAngka(inp) { var d = String(inp.value || '').replace(/\D/g, ''); return d === '' ? '' : Number(d); }
+  function aturAngka(inp, v) { inp.value = formatAngka(v); }
+  /**
+   * Kolom angka: titik ribuan otomatis saat diketik, tombol naik/turun bertema,
+   * dan panah keyboard. langkah: besar lompatan tombol (uang 1.000, stok 1).
+   * Hasil: elemen pembungkus; kolomnya di .input
+   */
+  function kolomAngka(attrs, langkah, polos) {
+    langkah = langkah || 1;
+    var a = {}; Object.keys(attrs || {}).forEach(function (k) { if (k !== 'value' && k !== 'min' && k !== 'step' && k !== 'type') a[k] = attrs[k]; });
+    a.type = 'text'; a.inputmode = 'numeric'; a.autocomplete = 'off';
+    var inp = el('input', a);
+    inp.value = formatAngka(attrs && attrs.value);
+    var kabar = function () { inp.dispatchEvent(new Event('input', { bubbles: true })); };
+    inp.addEventListener('input', function (e) {
+      var pos = inp.selectionStart || 0, angkaSebelum = inp.value.slice(0, pos).replace(/\D/g, '').length;
+      var baru = formatAngka(inp.value);
+      if (baru === inp.value) return;
+      inp.value = baru;
+      var i = 0, hitung = 0;
+      while (i < baru.length && hitung < angkaSebelum) { if (/\d/.test(baru.charAt(i))) hitung++; i++; }
+      try { inp.setSelectionRange(i, i); } catch (er) { /* abaikan */ }
+    });
+    var geser = function (arah) {
+      var n = nilaiAngka(inp);
+      if (n === '' && arah < 0) return; // kosong = tanpa batas; jangan berubah jadi 0 (habis) tanpa sengaja
+      n = n === '' ? 0 : n;
+      var baru = Math.max(0, arah > 0 ? Math.floor(n / langkah) * langkah + langkah : Math.ceil(n / langkah) * langkah - langkah);
+      aturAngka(inp, baru); kabar();
+    };
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowUp') { e.preventDefault(); geser(1); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); geser(-1); }
+    });
+    var w = el('div', { class: 'kolom-angka' + (polos ? ' polos' : '') }, inp);
+    if (!polos) {
+      var nama = (attrs && attrs['aria-label']) || 'angka';
+      w.appendChild(el('div', { class: 'pemutar' },
+        el('button', { type: 'button', tabindex: '-1', 'aria-label': 'Naikkan ' + nama, html: PANAH_NAIK, onclick: function () { geser(1); } }),
+        el('button', { type: 'button', tabindex: '-1', 'aria-label': 'Turunkan ' + nama, html: PANAH_TURUN, onclick: function () { geser(-1); } })));
+    }
+    w.input = inp;
+    return w;
+  }
   /** Versi Kode.gs yang dibutuhkan halaman ini. */
   var VERSI_MESIN = 4;
   function cekVersiMesin(v) {
@@ -1066,7 +1139,7 @@
     isi.appendChild(el('section', { class: 'kartu' }, el('h2', { text: 'Yang perlu diperhatikan' }), el('p', { class: 'sub', text: 'Disusun otomatis dari data periode ini dan daftar produk.' }), daftarCatatan(st)));
     var sb = el('div', { class: 'status-baris' });
     ['Baru', 'Diproses', 'Dikirim', 'Selesai', 'Batal'].forEach(function (s) {
-      sb.appendChild(el('span', null, s, el('b', { text: String(st.perStatus[s] || 0) })));
+      sb.appendChild(el('span', null, s, el('b', { text: angkaId(st.perStatus[s]) })));
     });
     isi.appendChild(el('section', { class: 'kartu' }, el('h2', { text: 'Status pesanan' }), el('p', { class: 'sub', text: 'Semua pesanan pada periode ini, termasuk yang batal.' }), sb));
 
@@ -1276,7 +1349,7 @@
     var tb = el('tbody');
     deret.titik.forEach(function (t) {
       tb.appendChild(el('tr', null, el('td', { text: deret.satuan === 'bulan' ? blnPendek(t.kunci) : tglPanjang(t.kunci) }),
-        el('td', { text: String(t.pesanan) }), el('td', { text: rp(t.penjualan) }), el('td', { text: rp(t.biaya) }), el('td', { text: rp(t.laba) })));
+        el('td', { text: angkaId(t.pesanan) }), el('td', { text: rp(t.penjualan) }), el('td', { text: rp(t.biaya) }), el('td', { text: rp(t.laba) })));
     });
     return el('table', null,
       el('thead', null, el('tr', null, ['Tanggal', 'Pesanan', 'Penjualan', 'Biaya produksi', 'Laba kotor'].map(function (h, i) {
@@ -1361,7 +1434,7 @@
     ['Semua'].concat(STATUS).forEach(function (s) {
       cb.appendChild(el('button', { type: 'button', class: 'chip', 'aria-pressed': String(A.pesanan.status === s),
         onclick: function () { A.pesanan.status = s; muatPesanan(); renderPesanan(); } },
-        s, el('small', { text: String(A.pesanan.jumlah[s] || 0) })));
+        s, el('small', { text: angkaId(A.pesanan.jumlah[s]) })));
     });
     var fb = $('fBayar');
     fb.options[1].textContent = 'Belum bayar (' + (A.pesanan.jumlah['Belum bayar'] || 0) + ')';
@@ -1452,8 +1525,8 @@
       var laba = p.harga - p.biaya, margin = p.harga ? laba / p.harga : 0;
       var uk = p.detailVarian && p.detailVarian.length ? p.detailVarian : null;
       var rentang = function (l, f) { var a = Math.min.apply(null, l), b = Math.max.apply(null, l); return a === b ? f(a) : f(a) + '–' + f(b); };
-      var teksStokP = uk ? 'Stok ' + uk.map(function (v) { return v.nama + ' ' + (v.stok === null ? 'tanpa batas' : v.stok); }).join(', ')
-        : (p.stok === null ? 'Stok tidak dibatasi' : 'Stok ' + p.stok);
+      var teksStokP = uk ? 'Stok ' + uk.map(function (v) { return v.nama + ' ' + (v.stok === null ? 'tanpa batas' : angkaId(v.stok)); }).join(', ')
+        : (p.stok === null ? 'Stok tidak dibatasi' : 'Stok ' + angkaId(p.stok));
       var mUk = uk && admin() ? uk.map(function (v) { return v.harga ? (v.harga - v.biaya) / v.harga : 0; }) : null;
       var thumb = el('div', { class: 'thumb' });
       if (p.gambar) thumb.appendChild(el('img', { src: p.gambar, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: function () { this.replaceWith(document.createTextNode(p.nama.charAt(0).toUpperCase())); } }));
@@ -1485,19 +1558,19 @@
     var inUk = {};
     var medanUk = !uk ? null : el('div', { class: 'medan' }, el('span', { class: 'label', text: 'Stok per ukuran' }),
       el('div', { class: 'stok-ukuran' }, uk.map(function (v, i) {
-        var inp = el('input', { type: 'number', min: '0', step: '1', inputmode: 'numeric', value: v.stok === null ? '' : String(v.stok), placeholder: 'Tanpa batas', 'aria-label': 'Stok ' + v.nama });
+        var kInp = kolomAngka({ value: v.stok === null ? '' : String(v.stok), placeholder: 'Tanpa batas', 'aria-label': 'Stok ' + v.nama }, 1, true), inp = kInp.input;
         inUk[v.nama] = inp;
-        var g = function (n) { inp.value = String(Math.max(0, (Number(inp.value) || 0) + n)); };
+        var g = function (n) { aturAngka(inp, Math.max(0, (Number(nilaiAngka(inp)) || 0) + n)); };
         return el('div', { class: 'baris' }, el('div', null, el('b', { text: v.nama }), el('small', { text: rp(v.harga) })),
           el('div', { class: 'stepper-stok' },
-            el('button', { type: 'button', 'aria-label': 'Kurangi stok ' + v.nama, text: '−', onclick: function () { g(-1); } }), inp,
+            el('button', { type: 'button', 'aria-label': 'Kurangi stok ' + v.nama, text: '−', onclick: function () { g(-1); } }), kInp,
             el('button', { type: 'button', 'aria-label': 'Tambah stok ' + v.nama, text: '+', onclick: function () { g(1); } })));
       })),
       el('span', { class: 'bantu', text: 'Kosongkan bila stok ukuran itu tidak dibatasi.' }));
-    var inStok = el('input', { type: 'number', id: 'sStok', min: '0', step: '1', inputmode: 'numeric', value: p.stok === null ? '' : String(p.stok), placeholder: 'Tidak dibatasi', 'aria-label': 'Stok' });
+    var kStok = kolomAngka({ id: 'sStok', value: p.stok === null ? '' : String(p.stok), placeholder: 'Tidak dibatasi', 'aria-label': 'Stok' }, 1, true), inStok = kStok.input;
     var inAktif = el('input', { type: 'checkbox', checked: p.aktif });
     var galat = el('div', { class: 'galat', role: 'alert', hidden: true });
-    var geser = function (n) { var v = Math.max(0, (Number(inStok.value) || 0) + n); inStok.value = String(v); };
+    var geser = function (n) { aturAngka(inStok, Math.max(0, (Number(nilaiAngka(inStok)) || 0) + n)); };
     var simpanBtn = el('button', { type: 'submit', class: 'tombol utama isi', text: 'Simpan' });
     d.appendChild(el('form', { novalidate: true, onsubmit: function (e) {
       e.preventDefault();
@@ -1506,15 +1579,13 @@
         kirim.stokVarian = {};
         var salahUk = '';
         Object.keys(inUk).forEach(function (n) {
-          var s = inUk[n].value === '' ? '' : Number(inUk[n].value);
+          var s = nilaiAngka(inUk[n]);
           if (s !== '' && !(s >= 0)) salahUk = 'Stok ' + n + ' harus 0 atau lebih, atau dikosongkan.';
           kirim.stokVarian[n] = s;
         });
         if (salahUk) { galat.textContent = salahUk; galat.hidden = false; return; }
       } else {
-        var stok = inStok.value === '' ? '' : Number(inStok.value);
-        if (stok !== '' && !(stok >= 0)) { galat.textContent = 'Stok harus 0 atau lebih, atau dikosongkan.'; galat.hidden = false; return; }
-        kirim.stok = stok;
+        kirim.stok = nilaiAngka(inStok);
       }
       var selesai = sibuk(simpanBtn, 'Menyimpan…');
       apiA('apiUbahStokAktif', p.id, kirim).then(function (hasil) {
@@ -1528,7 +1599,7 @@
       uk ? null : el('div', { class: 'medan' }, el('label', { for: 'sStok', text: 'Stok' }),
         el('div', { class: 'stepper-stok' },
           el('button', { type: 'button', 'aria-label': 'Kurangi stok', text: '−', onclick: function () { geser(-1); } }),
-          inStok,
+          kStok,
           el('button', { type: 'button', 'aria-label': 'Tambah stok', text: '+', onclick: function () { geser(1); } })),
         el('span', { class: 'bantu', text: 'Kosongkan bila stok tidak dibatasi.' })),
       el('label', { class: 'centang' }, inAktif, 'Tampilkan di toko'),
@@ -1570,9 +1641,9 @@
     var kategoriAda = []; A.produk.forEach(function (x) { if (x.kategori && kategoriAda.indexOf(x.kategori) === -1) kategoriAda.push(x.kategori); });
     var inKat = el('input', { type: 'text', id: 'eKat', maxlength: '50', value: p.kategori, list: 'daftarKat' });
     var dl = el('datalist', { id: 'daftarKat' }, kategoriAda.map(function (k) { return el('option', { value: k }); }));
-    var inHarga = el('input', { type: 'number', id: 'eHarga', min: '0', step: '1', inputmode: 'numeric', value: p.harga === '' ? '' : String(p.harga), required: true });
-    var inBiaya = el('input', { type: 'number', id: 'eBiaya', min: '0', step: '1', inputmode: 'numeric', value: p.biaya === '' ? '' : String(p.biaya) });
-    var inStok = el('input', { type: 'number', id: 'eStok', min: '0', step: '1', inputmode: 'numeric', value: p.stok === null ? '' : String(p.stok), placeholder: 'Kosong = tidak dibatasi' });
+    var kHarga = kolomAngka({ id: 'eHarga', value: p.harga === '' ? '' : String(p.harga), required: true, 'aria-label': 'harga jual' }, 1000), inHarga = kHarga.input;
+    var kBiaya = kolomAngka({ id: 'eBiaya', value: p.biaya === '' ? '' : String(p.biaya), 'aria-label': 'biaya produksi' }, 1000), inBiaya = kBiaya.input;
+    var kStokE = kolomAngka({ id: 'eStok', value: p.stok === null ? '' : String(p.stok), placeholder: 'Kosong = tidak dibatasi', 'aria-label': 'stok' }, 1), inStok = kStokE.input;
     var adaUk = !!(p.detailVarian && p.detailVarian.length);
     var inVarian = el('input', { type: 'text', id: 'eVarian', maxlength: '400', value: adaUk ? '' : p.varian.join(', '), placeholder: 'Contoh: Original, Pedas, Keju' });
     // Harga per ukuran (mis. 1/4 kg, 1/2 kg, 1 kg): harga jual, biaya produksi, dan stok sendiri
@@ -1584,31 +1655,31 @@
       wadahUkuran.innerHTML = '';
       ukuranData.forEach(function (u, i) {
         var angka = function (nilai, label, ph) {
-          return el('input', { type: 'number', min: '0', step: '1', inputmode: 'numeric', value: nilai === '' || nilai === undefined ? '' : String(nilai), placeholder: ph || '', 'aria-label': label });
+          return kolomAngka({ value: nilai === '' || nilai === undefined ? '' : String(nilai), placeholder: ph || '', 'aria-label': label }, ph === 'Rp' ? 1000 : 1);
         };
         var n = el('input', { type: 'text', maxlength: '40', value: u.nama, placeholder: 'Contoh: 1/2 kg', 'aria-label': 'Nama ukuran ' + (i + 1) });
-        var h = angka(u.harga, 'Harga jual ukuran ' + (i + 1), 'Rp');
-        var b = angka(u.biaya, 'Biaya produksi ukuran ' + (i + 1), 'Rp');
-        var s = angka(u.stok, 'Stok ukuran ' + (i + 1), 'Tanpa batas');
+        var kh = angka(u.harga, 'Harga jual ukuran ' + (i + 1), 'Rp'), h = kh.input;
+        var kb = angka(u.biaya, 'Biaya produksi ukuran ' + (i + 1), 'Rp'), b = kb.input;
+        var ks = angka(u.stok, 'Stok ukuran ' + (i + 1), 'Tanpa batas'), s = ks.input;
         var ket = el('p', { class: 'ket-ukuran' });
         var segarKet = function () {
-          var hh = Number(h.value) || 0, bb = Number(b.value) || 0, l = hh - bb;
-          ket.textContent = h.value === '' ? 'Isi harga jual.' : 'Laba ' + rp(l) + ' per unit, margin ' + (hh ? persen(l / hh) : '–') + '.';
-          ket.classList.toggle('buruk', h.value !== '' && (!hh || l / hh < 0.2));
+          var hh = Number(nilaiAngka(h)) || 0, bb = Number(nilaiAngka(b)) || 0, l = hh - bb;
+          ket.textContent = nilaiAngka(h) === '' ? 'Isi harga jual.' : 'Laba ' + rp(l) + ' per unit, margin ' + (hh ? persen(l / hh) : '–') + '.';
+          ket.classList.toggle('buruk', nilaiAngka(h) !== '' && (!hh || l / hh < 0.2));
         };
         n.addEventListener('input', function () { u.nama = this.value; });
-        h.addEventListener('input', function () { u.harga = this.value; segarKet(); });
-        b.addEventListener('input', function () { u.biaya = this.value; segarKet(); });
-        s.addEventListener('input', function () { u.stok = this.value; });
+        h.addEventListener('input', function () { u.harga = nilaiAngka(this); segarKet(); });
+        b.addEventListener('input', function () { u.biaya = nilaiAngka(this); segarKet(); });
+        s.addEventListener('input', function () { u.stok = nilaiAngka(this); });
         segarKet();
         wadahUkuran.appendChild(el('div', { class: 'u' },
           el('div', { class: 'u-atas' }, el('label', null, el('span', { text: 'Ukuran' }), n),
             el('button', { type: 'button', class: 'hapus', 'aria-label': 'Hapus ukuran ' + (u.nama || i + 1), html: IKON.x,
               onclick: function () { ukuranData.splice(i, 1); renderUkuran(); } })),
           el('div', { class: 'u-angka' },
-            el('label', null, el('span', { text: 'Harga jual' }), h),
-            el('label', null, el('span', { text: 'Biaya produksi' }), b),
-            el('label', null, el('span', { text: 'Stok' }), s)),
+            el('label', null, el('span', { text: 'Harga jual' }), kh),
+            el('label', null, el('span', { text: 'Biaya produksi' }), kb),
+            el('label', null, el('span', { text: 'Stok' }), ks)),
           ket));
       });
       wadahUkuran.appendChild(el('div', null, el('button', { type: 'button', class: 'tombol', text: 'Tambah ukuran', disabled: ukuranData.length >= 30, onclick: function () {
@@ -1617,7 +1688,7 @@
       } })));
     }
     var inDesk = el('textarea', { id: 'eDesk', maxlength: '1000' }); inDesk.value = p.deskripsi || '';
-    var inUrut = el('input', { type: 'number', id: 'eUrut', min: '0', step: '1', value: String(p.urutan || 0) });
+    var kUrut = kolomAngka({ id: 'eUrut', value: String(p.urutan || 0), 'aria-label': 'urutan tampil' }, 1), inUrut = kUrut.input;
     var inAktif = el('input', { type: 'checkbox', id: 'eAktif', checked: p.aktif });
     var inUrl = el('input', { type: 'url', id: 'eUrl', placeholder: 'atau tempel link gambar https://…', value: gambar });
     var galat = el('div', { class: 'galat', role: 'alert', hidden: true });
@@ -1650,21 +1721,21 @@
     var tLangsung = el('button', { type: 'button', text: 'Isi langsung' });
     var tRincian = el('button', { type: 'button', text: 'Hitung dari rincian' });
     segBiaya.appendChild(tLangsung); segBiaya.appendChild(tRincian);
-    var wadahLangsung = el('div', { class: 'awalan' }, el('span', { text: 'Rp' }), inBiaya);
+    var wadahLangsung = el('div', { class: 'awalan' }, el('span', { text: 'Rp' }), kBiaya);
     var wadahRincian = el('div', { class: 'rincian' });
     var totalRincian = el('p', { class: 'bantu', style: 'margin:0' });
     function biayaSekarang() {
       if (modeRincian) return rincian.reduce(function (a, r) { return a + (Number(r.biaya) || 0); }, 0);
-      return Number(inBiaya.value) || 0;
+      return Number(nilaiAngka(inBiaya)) || 0;
     }
     function renderRincian() {
       wadahRincian.innerHTML = '';
       rincian.forEach(function (r, i) {
         var n = el('input', { type: 'text', maxlength: '40', value: r.nama, placeholder: 'Komponen, mis. bahan baku', 'aria-label': 'Nama komponen ' + (i + 1) });
-        var b = el('input', { type: 'number', min: '0', step: '1', inputmode: 'numeric', value: r.biaya === '' ? '' : String(r.biaya), placeholder: 'Rp per unit', 'aria-label': 'Biaya komponen ' + (i + 1) });
+        var kb = kolomAngka({ value: r.biaya === '' ? '' : String(r.biaya), placeholder: 'Rp per unit', 'aria-label': 'Biaya komponen ' + (i + 1) }, 500), b = kb.input;
         n.addEventListener('input', function () { r.nama = this.value; });
-        b.addEventListener('input', function () { r.biaya = this.value; segarUnit(); });
-        wadahRincian.appendChild(el('div', { class: 'r' }, n, b,
+        b.addEventListener('input', function () { r.biaya = nilaiAngka(this); segarUnit(); });
+        wadahRincian.appendChild(el('div', { class: 'r' }, n, kb,
           el('button', { type: 'button', class: 'hapus', 'aria-label': 'Hapus komponen', html: IKON.x, onclick: function () { rincian.splice(i, 1); renderRincian(); segarUnit(); } })));
       });
       wadahRincian.appendChild(el('div', null, el('button', { type: 'button', class: 'tombol', text: 'Tambah komponen', onclick: function () {
@@ -1676,15 +1747,15 @@
       tLangsung.setAttribute('aria-pressed', String(!modeRincian));
       tRincian.setAttribute('aria-pressed', String(modeRincian));
       wadahLangsung.hidden = modeRincian; wadahRincian.hidden = !modeRincian;
-      if (modeRincian && !rincian.length) { rincian = [{ nama: 'Bahan baku', biaya: inBiaya.value || '' }, { nama: 'Kemasan', biaya: '' }]; }
+      if (modeRincian && !rincian.length) { rincian = [{ nama: 'Bahan baku', biaya: nilaiAngka(inBiaya) }, { nama: 'Kemasan', biaya: '' }]; }
       renderRincian(); segarUnit();
     }
-    tLangsung.addEventListener('click', function () { if (modeRincian) inBiaya.value = String(biayaSekarang()); modeRincian = false; aturMode(); });
+    tLangsung.addEventListener('click', function () { if (modeRincian) aturAngka(inBiaya, biayaSekarang()); modeRincian = false; aturMode(); });
     tRincian.addEventListener('click', function () { modeRincian = true; aturMode(); });
 
     var uLaba = el('b'), uMargin = el('b'), peringatan = el('p', { class: 'peringatan', hidden: true });
     function segarUnit() {
-      var h = Number(inHarga.value) || 0, b = biayaSekarang(), l = h - b, m = h ? l / h : 0;
+      var h = Number(nilaiAngka(inHarga)) || 0, b = biayaSekarang(), l = h - b, m = h ? l / h : 0;
       uLaba.textContent = rp(l); uMargin.textContent = h ? persen(m) : '–';
       totalRincian.textContent = 'Total biaya produksi per unit: ' + rp(b);
       peringatan.hidden = modeUkuran || !(h > 0 && m < 0.2);
@@ -1693,13 +1764,13 @@
     inHarga.addEventListener('input', segarUnit);
     inBiaya.addEventListener('input', segarUnit);
 
-    var medanHarga = el('div', { class: 'medan' }, el('label', { for: 'eHarga', text: 'Harga jual' }), el('div', { class: 'awalan' }, el('span', { text: 'Rp' }), inHarga));
+    var medanHarga = el('div', { class: 'medan' }, el('label', { for: 'eHarga', text: 'Harga jual' }), el('div', { class: 'awalan' }, el('span', { text: 'Rp' }), kHarga));
     var medanBiaya = el('div', { class: 'medan' },
       el('span', { class: 'label', text: 'Biaya produksi per unit' }),
       el('span', { class: 'bantu', text: 'Biaya untuk membuat satu unit: bahan, kemasan, tenaga, dan lainnya. Tidak tampil ke pembeli.' }),
       segBiaya, wadahLangsung, wadahRincian);
     var kotakUnit = el('div', { class: 'unit' }, el('div', null, el('span', { text: 'Laba per unit' }), uLaba), el('div', null, el('span', { text: 'Margin' }), uMargin));
-    var medanStok = el('div', { class: 'medan' }, el('label', { for: 'eStok', text: 'Stok' }), inStok);
+    var medanStok = el('div', { class: 'medan' }, el('label', { for: 'eStok', text: 'Stok' }), kStokE);
     var medanVarian = el('div', { class: 'medan' }, el('label', { for: 'eVarian', text: 'Varian (opsional)' }), inVarian,
       el('span', { class: 'bantu', text: 'Pisahkan dengan koma. Semua varian berharga sama. Untuk harga berbeda per ukuran, centang pilihan di atas.' }));
     var medanUkuran = el('div', { class: 'medan' },
@@ -1712,7 +1783,7 @@
         var nm = inVarian.value.split(',').map(function (v) { return v.trim(); }).filter(Boolean);
         var isi = nm.length ? nm : ['1/4 kg', '1/2 kg', '1 kg'];
         ukuranData = isi.map(function (x) {
-          return { nama: x, harga: nm.length ? inHarga.value : '', biaya: nm.length && biayaSekarang() ? biayaSekarang() : '', stok: '' };
+          return { nama: x, harga: nm.length ? nilaiAngka(inHarga) : '', biaya: nm.length && biayaSekarang() ? biayaSekarang() : '', stok: '' };
         });
       }
       [medanHarga, medanBiaya, kotakUnit, medanStok, medanVarian].forEach(function (x) { x.hidden = modeUkuran; });
@@ -1727,12 +1798,12 @@
       e.preventDefault();
       galat.hidden = true;
       var data = {
-        id: p.id, nama: inNama.value.trim(), kategori: inKat.value.trim(), harga: inHarga.value === '' ? NaN : Number(inHarga.value),
-        biaya: modeRincian ? biayaSekarang() : (inBiaya.value === '' ? 0 : Number(inBiaya.value)),
+        id: p.id, nama: inNama.value.trim(), kategori: inKat.value.trim(), harga: nilaiAngka(inHarga) === '' ? NaN : nilaiAngka(inHarga),
+        biaya: modeRincian ? biayaSekarang() : (Number(nilaiAngka(inBiaya)) || 0),
         rincian: modeRincian ? rincian.filter(function (r) { return String(r.nama).trim() || Number(r.biaya); }).map(function (r) { return { nama: String(r.nama).trim(), biaya: Number(r.biaya) || 0 }; }) : [],
-        stok: inStok.value === '' ? '' : Number(inStok.value),
+        stok: nilaiAngka(inStok),
         varian: inVarian.value.split(',').map(function (v) { return v.trim(); }).filter(Boolean),
-        gambar: gambar, deskripsi: inDesk.value, urutan: Number(inUrut.value) || 0, aktif: inAktif.checked,
+        gambar: gambar, deskripsi: inDesk.value, urutan: Number(nilaiAngka(inUrut)) || 0, aktif: inAktif.checked,
         label: label.slice(), pratinjau: gambar ? pratinjau : '', detailVarian: []
       };
       var salahUk = '';
@@ -1773,7 +1844,7 @@
       medanBiaya,
       kotakUnit,
       peringatan,
-      el('div', { class: 'dua' }, medanStok, el('div', { class: 'medan' }, el('label', { for: 'eUrut', text: 'Urutan tampil' }), inUrut)),
+      el('div', { class: 'dua' }, medanStok, el('div', { class: 'medan' }, el('label', { for: 'eUrut', text: 'Urutan tampil' }), kUrut)),
       medanVarian,
       el('div', { class: 'medan' }, el('label', { for: 'eDesk', text: 'Deskripsi' }), inDesk),
       el('div', { class: 'medan' }, el('span', { class: 'label', id: 'judulLabel', text: 'Label di foto (maksimal 2)' }), wadahLabel,

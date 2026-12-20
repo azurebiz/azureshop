@@ -458,6 +458,7 @@
   /* ---------- Utilitas ---------- */
   var $ = function (id) { return document.getElementById(id); };
   function rp(n) { return 'Rp' + Math.round(n || 0).toLocaleString('id-ID'); }
+  function angkaId(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
   function el(tag, attrs) {
     var n = document.createElement(tag);
     if (attrs) Object.keys(attrs).forEach(function (k) {
@@ -612,7 +613,7 @@
     var k = id + '\u0001' + (varian || '');
     if (n > 0 && sisaStok(p, varian || '') < n) {
       var u = ukuran(p, varian), st = u ? u.stok : p.stok, nm = p.nama + (u ? ' ' + u.nama : '');
-      toast(st > 0 ? 'Stok ' + nm + ' tinggal ' + st + '.' : nm + ' sudah habis.');
+      toast(st > 0 ? 'Stok ' + nm + ' tinggal ' + angkaId(st) + '.' : nm + ' sudah habis.');
       return false;
     }
     var b = S.nota[k] || { id: id, varian: varian || '', qty: 0 };
@@ -878,7 +879,7 @@
   function perbaruiBilah(goyang) {
     var r = ringkasNota();
     $('bilah').hidden = r.item === 0;
-    $('bilahItem').textContent = r.item + ' item di nota';
+    $('bilahItem').textContent = angkaId(r.item) + ' item di nota';
     $('bilahTotal').textContent = rp(r.total);
     if (goyang) { var b = $('bilah'); b.classList.remove('goyang'); void b.offsetWidth; b.classList.add('goyang'); }
   }
@@ -957,7 +958,7 @@
           out,
           el('button', { type: 'button', 'aria-label': 'Tambah', html: IKON.plus, onclick: function () {
             var sisa = sisaStok(p, pilih);
-            if (jml < Math.min(99, sisa)) { jml++; segar(); } else toast('Stok ' + p.nama + (adaUkuran ? ' ' + pilih : '') + ' tinggal ' + sisa + ' lagi.');
+            if (jml < Math.min(99, sisa)) { jml++; segar(); } else toast('Stok ' + p.nama + (adaUkuran ? ' ' + pilih : '') + ' tinggal ' + angkaId(sisa) + ' lagi.');
           } })
         ),
         tombol
