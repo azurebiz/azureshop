@@ -26,7 +26,7 @@ const SHEET = {
 };
 const KOLOM = {
   PRODUK: ['ID', 'Nama', 'Kategori', 'Harga Jual', 'Biaya Produksi', 'Stok', 'Varian', 'Gambar',
-    'Deskripsi', 'Aktif', 'Rincian Biaya', 'Urutan', 'Diperbarui', 'Label', 'Pratinjau'],
+    'Deskripsi', 'Aktif', 'Rincian Biaya', 'Urutan', 'Diperbarui', 'Label', 'Pratinjau', 'Detail Varian'],
   PESANAN: ['ID Pesanan', 'Waktu', 'Nama Pembeli', 'No. WhatsApp', 'Cara Terima', 'Alamat', 'Catatan',
     'Jumlah Item', 'Total Penjualan', 'Total Biaya Produksi', 'Laba Kotor', 'Status', 'Diperbarui',
     'Metode Bayar', 'Status Bayar', 'Waktu Bayar', 'Diperbarui Oleh'],
@@ -64,7 +64,7 @@ const STATUS_PESANAN = ['Baru', 'Diproses', 'Dikirim', 'Selesai', 'Batal'];
 const STATUS_BAYAR = ['Belum bayar', 'Lunas'];
 const METODE_BAYAR = { qris: 'QRIS', transfer: 'Transfer bank', cod: 'Bayar di tempat', wa: 'Konfirmasi via WhatsApp' };
 const MAKS_ADMIN = 2;
-const VERSI_SKEMA = '3';
+const VERSI_SKEMA = '4';
 /** Kontak yang tercetak di logo; diisi otomatis bila masih kosong saat pembaruan ke skema 3. */
 const KONTAK_BAWAAN = ['no_whatsapp', 'instagram', 'facebook'];
 /** Label yang bisa dipilih admin untuk tiap produk (maks. 2 per produk). */
@@ -151,7 +151,7 @@ function setup() {
   const shSetelan = siapkanSheet_(ss, SHEET.SETELAN, KOLOM.SETELAN);
 
   // Format kolom
-  formatKolom_(shProduk, KOLOM.PRODUK, ['ID', 'Varian', 'Rincian Biaya', 'Label', 'Pratinjau'], '@');
+  formatKolom_(shProduk, KOLOM.PRODUK, ['ID', 'Varian', 'Rincian Biaya', 'Label', 'Pratinjau', 'Detail Varian'], '@');
   formatKolom_(shProduk, KOLOM.PRODUK, ['Harga Jual', 'Biaya Produksi'], FORMAT_RP);
   formatKolom_(shPesanan, KOLOM.PESANAN, ['ID Pesanan', 'No. WhatsApp'], '@');
   formatKolom_(shPesanan, KOLOM.PESANAN, ['Total Penjualan', 'Total Biaya Produksi', 'Laba Kotor'], FORMAT_RP);
@@ -367,7 +367,8 @@ function apiBuatPesanan(p) {
     });
 
     baris = [];
-    const pakai = {};
+    const pakai = {};   // produk biasa: id -> jumlah
+    const pakaiV = {};  // produk dengan harga per ukuran: id -> { ukuran: jumlah }
     items.forEach(function (it) {
       const pr = peta[String(it && it.id)];
       if (!pr || !pr.aktif) throw new Error('Ada produk yang sudah tidak tersedia. Muat ulang halaman, lalu cek notamu.');
@@ -379,8 +380,16 @@ function apiBuatPesanan(p) {
       } else {
         varian = '';
       }
-      pakai[pr.id] = (pakai[pr.id] || 0) + qty;
-      baris.push({ pr: pr, qty: qty, varian: varian });
+      let harga = pr.harga, biaya = pr.biaya;
+      if (pr.detailVarian.length) {
+        const v = pr.detailVarian.filter(function (x) { return x.nama === varian; })[0];
+        harga = v.harga; biaya = v.biaya;
+        pakaiV[pr.id] = pakaiV[pr.id] || {};
+        pakaiV[pr.id][varian] = (pakaiV[pr.id][varian] || 0) + qty;
+      } else {
+        pakai[pr.id] = (pakai[pr.id] || 0) + qty;
+      }
+      baris.push({ pr: pr, qty: qty, varian: varian, harga: harga, biaya: biaya });
     });
 
     Object.keys(pakai).forEach(function (pid) {
@@ -389,6 +398,15 @@ function apiBuatPesanan(p) {
         throw new Error(pr.stok <= 0 ? pr.nama + ' sudah habis.' : 'Stok ' + pr.nama + ' tinggal ' + pr.stok + '.');
       }
     });
+    Object.keys(pakaiV).forEach(function (pid) {
+      const pr = peta[pid];
+      pr.detailVarian.forEach(function (v) {
+        const n = pakaiV[pid][v.nama] || 0;
+        if (v.stok !== null && n > v.stok) {
+          throw new Error(v.stok <= 0 ? pr.nama + ' ' + v.nama + ' sudah habis.' : 'Stok ' + pr.nama + ' ' + v.nama + ' tinggal ' + v.stok + '.');
+        }
+      });
+    });
 
     // Kurangi stok
     const kolStok = tab.header.indexOf('Stok') + 1;
@@ -396,17 +414,23 @@ function apiBuatPesanan(p) {
       const pr = peta[pid];
       if (pr.stok !== null) tab.sh.getRange(pr._baris, kolStok).setValue(pr.stok - pakai[pid]);
     });
+    Object.keys(pakaiV).forEach(function (pid) {
+      const pr = peta[pid];
+      tulisDetailVarian_(tab, pr._baris, pr.detailVarian.map(function (v) {
+        return { nama: v.nama, harga: v.harga, biaya: v.biaya, stok: v.stok === null ? null : v.stok - (pakaiV[pid][v.nama] || 0) };
+      }));
+    });
 
     id = buatIdPesanan_();
     waktu = new Date();
     total = { jual: 0, biaya: 0, item: 0 };
     const detail = bacaHeader_(SHEET.DETAIL);
     const rowsDetail = baris.map(function (b) {
-      const jual = b.qty * b.pr.harga, biaya = b.qty * b.pr.biaya;
+      const jual = b.qty * b.harga, biaya = b.qty * b.biaya;
       total.jual += jual; total.biaya += biaya; total.item += b.qty;
       return keBaris_(detail.header, {
         'ID Pesanan': id, 'Waktu': waktu, 'ID Produk': b.pr.id, 'Nama Produk': aman_(b.pr.nama),
-        'Varian': aman_(b.varian), 'Jumlah': b.qty, 'Harga Satuan': b.pr.harga, 'Biaya Satuan': b.pr.biaya,
+        'Varian': aman_(b.varian), 'Jumlah': b.qty, 'Harga Satuan': b.harga, 'Biaya Satuan': b.biaya,
         'Subtotal Penjualan': jual, 'Subtotal Biaya': biaya, 'Laba': jual - biaya, 'Status': 'Baru'
       });
     });
@@ -546,12 +570,15 @@ function apiUbahStatus(token, idPesanan, statusBaru) {
 
     const det = bacaTabel_(SHEET.DETAIL);
     const dId = det.header.indexOf('ID Pesanan'), dPr = det.header.indexOf('ID Produk'),
-      dQty = det.header.indexOf('Jumlah'), dSt = det.header.indexOf('Status');
-    const perProduk = {}, barisDetail = [];
+      dQty = det.header.indexOf('Jumlah'), dSt = det.header.indexOf('Status'), dVar = det.header.indexOf('Varian');
+    const perProduk = {}, perUkuran = {}, barisDetail = [];
     det.rows.forEach(function (r, i) {
       if (String(r[dId]) === String(idPesanan)) {
+        const pid = String(r[dPr]), v = String(r[dVar] || ''), q = angka_(r[dQty]);
         barisDetail.push(det.nomor[i]);
-        perProduk[String(r[dPr])] = (perProduk[String(r[dPr])] || 0) + angka_(r[dQty]);
+        perProduk[pid] = (perProduk[pid] || 0) + q;
+        perUkuran[pid] = perUkuran[pid] || {};
+        perUkuran[pid][v] = (perUkuran[pid][v] || 0) + q;
       }
     });
 
@@ -561,17 +588,31 @@ function apiUbahStatus(token, idPesanan, statusBaru) {
     if (lama === 'Batal' && statusBaru !== 'Batal') arah = -1;  // ambil stok lagi
     if (arah !== 0) {
       const tab = bacaTabel_(SHEET.PRODUK);
-      const iPid = tab.header.indexOf('ID'), iStok = tab.header.indexOf('Stok'), iNama = tab.header.indexOf('Nama');
-      const ubah = [];
+      const iPid = tab.header.indexOf('ID'), iStok = tab.header.indexOf('Stok'), iNama = tab.header.indexOf('Nama'),
+        iDv = tab.header.indexOf('Detail Varian');
+      const ubah = [], ubahUkuran = [];
       tab.rows.forEach(function (r, i) {
         const pid = String(r[iPid]);
-        if (perProduk[pid] && r[iStok] !== '' && r[iStok] !== null) {
+        if (!perProduk[pid]) return;
+        const dv = iDv > -1 ? bacaDetailVarian_(r[iDv]) : [];
+        if (dv.length) {
+          // produk dengan stok per ukuran: kembalikan/ambil stok tiap ukuran
+          const baruDv = dv.map(function (v) {
+            const q = (perUkuran[pid] || {})[v.nama] || 0;
+            if (v.stok === null || !q) return v;
+            const s = v.stok + arah * q;
+            if (s < 0) throw new Error('Stok ' + r[iNama] + ' ' + v.nama + ' tidak cukup untuk mengaktifkan pesanan ini lagi.');
+            return { nama: v.nama, harga: v.harga, biaya: v.biaya, stok: s };
+          });
+          ubahUkuran.push([tab.nomor[i], baruDv]);
+        } else if (r[iStok] !== '' && r[iStok] !== null) {
           const baru = angka_(r[iStok]) + arah * perProduk[pid];
           if (baru < 0) throw new Error('Stok ' + r[iNama] + ' tidak cukup untuk mengaktifkan pesanan ini lagi.');
           ubah.push([tab.nomor[i], baru]);
         }
       });
       ubah.forEach(function (u) { tab.sh.getRange(u[0], iStok + 1).setValue(u[1]); });
+      ubahUkuran.forEach(function (u) { tulisDetailVarian_(tab, u[0], u[1]); });
     }
 
     pes.sh.getRange(baris, iSt + 1).setValue(statusBaru);
@@ -617,10 +658,12 @@ function apiUbahStokAktif(token, id, d) {
   const akun = cekSesi_(token);
   d = d || {};
   let stok;
-  if ('stok' in d) {
-    stok = (d.stok === '' || d.stok === null) ? '' : Math.floor(Number(d.stok));
-    if (stok !== '' && !(stok >= 0 && stok <= 1000000)) throw new Error('Stok harus angka 0 atau lebih, atau dikosongkan.');
-  }
+  const cekStok = function (v, nama) {
+    const s = (v === '' || v === null || v === undefined) ? '' : Math.floor(Number(v));
+    if (s !== '' && !(s >= 0 && s <= 1000000)) throw new Error('Stok' + (nama ? ' ' + nama : '') + ' harus angka 0 atau lebih, atau dikosongkan.');
+    return s;
+  };
+  if ('stok' in d) stok = cekStok(d.stok);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -630,7 +673,17 @@ function apiUbahStokAktif(token, id, d) {
     tab.rows.forEach(function (r, j) { if (String(r[iId]) === String(id)) i = j; });
     if (i < 0) throw new Error('Produk tidak ditemukan.');
     const baris = tab.nomor[i];
-    if ('stok' in d) tab.sh.getRange(baris, h.indexOf('Stok') + 1).setValue(stok);
+    const dv = h.indexOf('Detail Varian') > -1 ? bacaDetailVarian_(tab.rows[i][h.indexOf('Detail Varian')]) : [];
+    if (dv.length) {
+      if ('stok' in d && !d.stokVarian) throw new Error('Produk ini punya stok per ukuran. Ubah stok tiap ukuran.');
+      if (d.stokVarian && typeof d.stokVarian === 'object') {
+        tulisDetailVarian_(tab, baris, dv.map(function (v) {
+          if (!(v.nama in d.stokVarian)) return v;
+          const s = cekStok(d.stokVarian[v.nama], v.nama);
+          return { nama: v.nama, harga: v.harga, biaya: v.biaya, stok: s === '' ? null : s };
+        }));
+      }
+    } else if ('stok' in d) tab.sh.getRange(baris, h.indexOf('Stok') + 1).setValue(stok);
     if ('aktif' in d) tab.sh.getRange(baris, h.indexOf('Aktif') + 1).setValue(d.aktif === true);
     tab.sh.getRange(baris, h.indexOf('Diperbarui') + 1).setValue(new Date());
     SpreadsheetApp.flush();
@@ -647,18 +700,26 @@ function apiSimpanProduk(token, p) {
   p = p || {};
   const nama = teks_(p.nama, 100);
   if (!nama) throw new Error('Nama produk wajib diisi.');
-  const harga = Math.round(Number(p.harga));
-  if (!(harga >= 0)) throw new Error('Harga jual belum benar.');
-  const rincian = (Array.isArray(p.rincian) ? p.rincian : []).slice(0, 30).map(function (r) {
+  // Harga per ukuran (mis. ¼ kg, ½ kg, 1 kg): tiap ukuran punya harga, biaya, dan stok sendiri
+  const detailVarian = bersihkanDetailVarian_(p.detailVarian);
+  let harga = Math.round(Number(p.harga));
+  let rincian = (Array.isArray(p.rincian) ? p.rincian : []).slice(0, 30).map(function (r) {
     return { nama: teks_(r && r.nama, 40).replace(/[;:]/g, ' '), biaya: Math.max(0, Math.round(Number(r && r.biaya) || 0)) };
   }).filter(function (r) { return r.nama || r.biaya; });
   let biaya = (p.biaya === '' || p.biaya === null || p.biaya === undefined) ? 0 : Math.round(Number(p.biaya));
   if (rincian.length) biaya = rincian.reduce(function (a, r) { return a + r.biaya; }, 0);
-  if (!(biaya >= 0)) throw new Error('Biaya produksi belum benar.');
   let stok = (p.stok === '' || p.stok === null || p.stok === undefined) ? '' : Math.floor(Number(p.stok));
-  if (stok !== '' && !(stok >= 0)) throw new Error('Stok harus angka 0 atau lebih, atau dikosongkan.');
-  const varian = (Array.isArray(p.varian) ? p.varian : String(p.varian || '').split(','))
+  let varian = (Array.isArray(p.varian) ? p.varian : String(p.varian || '').split(','))
     .map(function (v) { return teks_(v, 40).replace(/,/g, ' '); }).filter(Boolean).slice(0, 30);
+  if (detailVarian.length) {
+    const r = ringkasDetailVarian_(detailVarian);
+    harga = r.harga; biaya = r.biaya; stok = r.stok === null ? '' : r.stok;
+    varian = detailVarian.map(function (v) { return v.nama; });
+    rincian = [];
+  }
+  if (!(harga >= 0)) throw new Error('Harga jual belum benar.');
+  if (!(biaya >= 0)) throw new Error('Biaya produksi belum benar.');
+  if (stok !== '' && !(stok >= 0)) throw new Error('Stok harus angka 0 atau lebih, atau dikosongkan.');
   const gambar = teks_(p.gambar, 500);
   if (gambar && !/^https:\/\//i.test(gambar)) throw new Error('Link gambar harus diawali https://');
   const label = (Array.isArray(p.label) ? p.label : []).map(String)
@@ -691,7 +752,8 @@ function apiSimpanProduk(token, p) {
       'Urutan': Number(p.urutan) || 0,
       'Diperbarui': new Date(),
       'Label': label.join(', '),
-      'Pratinjau': pratinjau
+      'Pratinjau': pratinjau,
+      'Detail Varian': detailVarian.length ? JSON.stringify(detailVarian) : ''
     };
     const row = keBaris_(tab.header, o);
     if (baris > 0) tab.sh.getRange(baris, 1, 1, row.length).setValues([row]);
@@ -1195,7 +1257,8 @@ function dataToko_() {
   const produk = semuaProduk_().filter(function (p) { return p.aktif; }).map(function (p) {
     // Biaya produksi TIDAK dikirim ke pembeli
     return { id: p.id, nama: p.nama, kategori: p.kategori, harga: p.harga, stok: p.stok,
-      varian: p.varian, gambar: p.gambar, deskripsi: p.deskripsi, label: p.label, pratinjau: p.pratinjau };
+      varian: p.varian, gambar: p.gambar, deskripsi: p.deskripsi, label: p.label, pratinjau: p.pratinjau,
+      detailVarian: detailVarianPublik_(p.detailVarian) };
   });
   const aktif = {};
   produk.forEach(function (p) { aktif[p.id] = true; });
@@ -1257,7 +1320,7 @@ function semuaProduk_() {
 
 function produkDariBaris_(o) {
   const stokMentah = o['Stok'];
-  return {
+  const p = {
     id: String(o['ID'] || ''),
     nama: String(o['Nama'] || ''),
     kategori: String(o['Kategori'] || ''),
@@ -1275,8 +1338,82 @@ function produkDariBaris_(o) {
     urutan: angka_(o['Urutan']),
     label: String(o['Label'] || '').split(',').map(function (s) { return s.trim(); })
       .filter(function (s) { return LABEL_PRODUK.indexOf(s) > -1; }).slice(0, 2),
-    pratinjau: /^data:image\//.test(String(o['Pratinjau'] || '')) ? String(o['Pratinjau']) : ''
+    pratinjau: /^data:image\//.test(String(o['Pratinjau'] || '')) ? String(o['Pratinjau']) : '',
+    detailVarian: bacaDetailVarian_(o['Detail Varian'])
   };
+  if (p.detailVarian.length) {
+    // Harga & stok produk = ringkasan semua ukuran (harga termurah, stok dijumlah)
+    const r = ringkasDetailVarian_(p.detailVarian);
+    p.harga = r.harga; p.biaya = r.biaya; p.stok = r.stok;
+    p.varian = p.detailVarian.map(function (v) { return v.nama; });
+  }
+  return p;
+}
+
+/**
+ * Detail varian disimpan sebagai JSON di kolom "Detail Varian":
+ * [{"nama":"1/2 kg","harga":95000,"biaya":52000,"stok":10}, ...]. stok null = tidak dibatasi.
+ */
+function bacaDetailVarian_(s) {
+  let l;
+  try { l = JSON.parse(String(s || '') || '[]'); } catch (e) { return []; }
+  if (!Array.isArray(l)) return [];
+  const sudah = {};
+  return l.map(function (v) {
+    const st = v && v.stok;
+    return {
+      nama: teks_(v && v.nama, 40).replace(/,/g, ' '),
+      harga: Math.max(0, Math.round(angka_(v && v.harga))),
+      biaya: Math.max(0, Math.round(angka_(v && v.biaya))),
+      stok: (st === '' || st === null || st === undefined) ? null : Math.max(0, Math.floor(angka_(st)))
+    };
+  }).filter(function (v) {
+    if (!v.nama || sudah[v.nama.toLowerCase()]) return false;
+    sudah[v.nama.toLowerCase()] = true;
+    return true;
+  }).slice(0, 30);
+}
+
+/** Periksa isian admin; pesan galat menyebut ukuran yang salah. */
+function bersihkanDetailVarian_(l) {
+  if (!Array.isArray(l) || !l.length) return [];
+  if (l.length > 30) throw new Error('Maksimal 30 ukuran atau varian per produk.');
+  const sudah = {};
+  return l.map(function (v, i) {
+    v = v || {};
+    const nama = teks_(v.nama, 40).replace(/,/g, ' ');
+    if (!nama) throw new Error('Nama ukuran ke-' + (i + 1) + ' masih kosong.');
+    if (sudah[nama.toLowerCase()]) throw new Error('Ukuran "' + nama + '" tertulis dua kali.');
+    sudah[nama.toLowerCase()] = true;
+    const harga = (v.harga === '' || v.harga === null || v.harga === undefined) ? NaN : Math.round(Number(v.harga));
+    if (!(harga >= 0)) throw new Error('Isi harga jual untuk ukuran ' + nama + '.');
+    const biaya = (v.biaya === '' || v.biaya === null || v.biaya === undefined) ? 0 : Math.round(Number(v.biaya));
+    if (!(biaya >= 0)) throw new Error('Biaya produksi ukuran ' + nama + ' belum benar.');
+    const stok = (v.stok === '' || v.stok === null || v.stok === undefined) ? null : Math.floor(Number(v.stok));
+    if (stok !== null && !(stok >= 0 && stok <= 1000000)) throw new Error('Stok ukuran ' + nama + ' harus 0 atau lebih, atau dikosongkan.');
+    return { nama: nama, harga: harga, biaya: biaya, stok: stok };
+  });
+}
+
+function ringkasDetailVarian_(dv) {
+  let murah = dv[0];
+  dv.forEach(function (v) { if (v.harga < murah.harga) murah = v; });
+  const terbatas = dv.every(function (v) { return v.stok !== null; });
+  return { harga: murah.harga, biaya: murah.biaya,
+    stok: terbatas ? dv.reduce(function (a, v) { return a + v.stok; }, 0) : null };
+}
+
+/** Tulis detail varian + ringkasan stok ke baris produk (dipanggil saat memegang lock). */
+function tulisDetailVarian_(tab, baris, dv) {
+  const h = tab.header;
+  tab.sh.getRange(baris, h.indexOf('Detail Varian') + 1).setValue(JSON.stringify(dv));
+  const r = ringkasDetailVarian_(dv);
+  tab.sh.getRange(baris, h.indexOf('Stok') + 1).setValue(r.stok === null ? '' : r.stok);
+}
+
+/** Untuk pembeli & staff: tanpa biaya produksi. */
+function detailVarianPublik_(dv) {
+  return (dv || []).map(function (v) { return { nama: v.nama, harga: v.harga, stok: v.stok }; });
 }
 
 function bacaPesanan_() {
@@ -1436,7 +1573,7 @@ function pastikanSkema_(paksa) {
   try {
     const ss = ss_();
     const shPr = siapkanSheet_(ss, SHEET.PRODUK, KOLOM.PRODUK);
-    formatKolom_(shPr, KOLOM.PRODUK, ['Label', 'Pratinjau'], '@');
+    formatKolom_(shPr, KOLOM.PRODUK, ['Label', 'Pratinjau', 'Detail Varian'], '@');
     const shP = siapkanSheet_(ss, SHEET.PESANAN, KOLOM.PESANAN);
     formatKolom_(shP, KOLOM.PESANAN, ['Metode Bayar', 'Status Bayar', 'Diperbarui Oleh'], '@');
     formatKolom_(shP, KOLOM.PESANAN, ['Waktu Bayar'], 'dd/mm/yyyy hh:mm');
@@ -1513,7 +1650,8 @@ function permintaanAktif_() {
 
 function produkStaff_(p) {
   return { id: p.id, nama: p.nama, kategori: p.kategori, harga: p.harga, stok: p.stok, varian: p.varian,
-    gambar: p.gambar, deskripsi: p.deskripsi, aktif: p.aktif, urutan: p.urutan, label: p.label, pratinjau: p.pratinjau };
+    gambar: p.gambar, deskripsi: p.deskripsi, aktif: p.aktif, urutan: p.urutan, label: p.label, pratinjau: p.pratinjau,
+    detailVarian: detailVarianPublik_(p.detailVarian) };
 }
 
 function hashPassword_(pw, garam) {
@@ -1690,7 +1828,7 @@ function pesanWa_(set, id, baris, total, pembeli) {
   t.push('No. pesanan: *' + id + '*');
   t.push('');
   baris.forEach(function (b, i) {
-    t.push((i + 1) + '. ' + b.pr.nama + (b.varian ? ' (' + b.varian + ')' : '') + ' x' + b.qty + ' = ' + rp_(b.qty * b.pr.harga));
+    t.push((i + 1) + '. ' + b.pr.nama + (b.varian ? ' (' + b.varian + ')' : '') + ' x' + b.qty + ' = ' + rp_(b.qty * b.harga));
   });
   t.push('');
   t.push('*Total: ' + rp_(total) + '*');

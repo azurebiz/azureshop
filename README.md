@@ -66,6 +66,7 @@ Kerjakan di laptop, sebaiknya di **jendela privat** (Ctrl+Shift+N) dengan **hany
 | **Bar pengumuman** | Satu kalimat di paling atas toko, misalnya jam kirim atau promo. Kosongkan untuk menyembunyikan. |
 | **Testimoni** | Bagian "Kata pembeli", maksimal 10, diisi admin. Toko tidak menampilkan rating bintang karena belum ada sistem ulasan. |
 | **Custom order** | Tombol di bagian atas yang membuka WhatsApp penjual dengan pesan awal "saya mau pesan custom". |
+| **Harga per ukuran** | Di editor produk, centang **Harga, biaya, dan stok berbeda per ukuran**, lalu isi tiap ukuran (misalnya 1/4 kg, 1/2 kg, 1 kg, atau diameter kue). Pembeli memilih ukuran, harga & stok mengikuti ukuran itu, dan laporan laba memakai biaya produksi ukuran yang dipesan. Kartu menu menampilkan "Mulai Rp…". Staff mengubah stok tiap ukuran. Tanpa centang, varian tetap berharga sama seperti biasa. |
 
 ## Cepat dibuka & hemat kuota
 

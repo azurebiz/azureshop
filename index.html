@@ -258,6 +258,10 @@
   .label { font-size: .88rem; font-weight: 700; margin: 0 0 8px; }
   .pilihan { display: flex; flex-wrap: wrap; gap: 8px; }
   .pilihan .chip { height: 40px; }
+  .pilihan.ukuran .chip { height: auto; min-height: 52px; padding: 6px 16px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; line-height: 1.25; }
+  .pilihan.ukuran .chip small { font-size: .8rem; font-weight: 700; color: var(--redup); font-variant-numeric: tabular-nums; }
+  .pilihan.ukuran .chip[aria-pressed="true"] small { color: var(--kakao); }
+  .pilihan .chip.habis span { text-decoration: line-through; color: var(--redup); }
   .baris-aksi { display: flex; gap: 12px; align-items: center; }
   .baris-aksi .tombol-utama { flex: 1; min-width: 0; height: 56px; padding: 0 14px; flex-direction: column; gap: 0; line-height: 1.2; white-space: normal; text-align: center; }
   .baris-aksi .tombol-utama small { font-size: .82rem; font-weight: 600; }
@@ -563,18 +567,41 @@
     for (var i = 0; i < S.data.produk.length; i++) if (S.data.produk[i].id === id) return S.data.produk[i];
     return null;
   }
-  function qtyProduk(id) {
+  /** Produk dengan harga per ukuran (mis. ¼ kg, ½ kg, 1 kg). */
+  function punyaUkuran(p) { return !!(p.detailVarian && p.detailVarian.length); }
+  function ukuran(p, nama) {
+    if (!punyaUkuran(p)) return null;
+    for (var i = 0; i < p.detailVarian.length; i++) if (p.detailVarian[i].nama === nama) return p.detailVarian[i];
+    return null;
+  }
+  function hargaItem(p, varian) { var u = ukuran(p, varian); return u ? u.harga : p.harga; }
+  function qtyProduk(id, varian) {
     var n = 0;
-    Object.keys(S.nota).forEach(function (k) { if (S.nota[k].id === id) n += S.nota[k].qty; });
+    Object.keys(S.nota).forEach(function (k) {
+      if (S.nota[k].id === id && (varian === undefined || S.nota[k].varian === varian)) n += S.nota[k].qty;
+    });
     return n;
   }
-  function sisaStok(p) { return p.stok === null ? Infinity : Math.max(0, p.stok - qtyProduk(p.id)); }
+  function sisaStok(p, varian) {
+    if (punyaUkuran(p)) {
+      var u = ukuran(p, varian);
+      if (!u) return 0;
+      return u.stok === null ? Infinity : Math.max(0, u.stok - qtyProduk(p.id, varian));
+    }
+    return p.stok === null ? Infinity : Math.max(0, p.stok - qtyProduk(p.id));
+  }
+  function teksHarga(p) {
+    if (!punyaUkuran(p)) return rp(p.harga);
+    var h = p.detailVarian.map(function (u) { return u.harga; });
+    var min = Math.min.apply(null, h), max = Math.max.apply(null, h);
+    return min === max ? rp(min) : 'Mulai ' + rp(min);
+  }
   function ringkasNota() {
     var item = 0, total = 0;
     Object.keys(S.nota).forEach(function (k) {
       var b = S.nota[k], p = produkById(b.id);
       if (!p) return;
-      item += b.qty; total += b.qty * p.harga;
+      item += b.qty; total += b.qty * hargaItem(p, b.varian);
     });
     return { item: item, total: total };
   }
@@ -583,7 +610,11 @@
     if (!p) return false;
     if (!S.data.setelan.toko_buka) { toast(S.data.setelan.pesan_tutup || 'Toko sedang tutup.'); return false; }
     var k = id + '\u0001' + (varian || '');
-    if (n > 0 && sisaStok(p) < n) { toast(p.stok > 0 ? 'Stok ' + p.nama + ' tinggal ' + p.stok + '.' : p.nama + ' sudah habis.'); return false; }
+    if (n > 0 && sisaStok(p, varian || '') < n) {
+      var u = ukuran(p, varian), st = u ? u.stok : p.stok, nm = p.nama + (u ? ' ' + u.nama : '');
+      toast(st > 0 ? 'Stok ' + nm + ' tinggal ' + st + '.' : nm + ' sudah habis.');
+      return false;
+    }
     var b = S.nota[k] || { id: id, varian: varian || '', qty: 0 };
     b.qty += n;
     if (b.qty <= 0) delete S.nota[k]; else S.nota[k] = b;
@@ -761,7 +792,7 @@
         el('div', { class: 'aksi-foto' }, kontrolJumlah(p))),
       el('div', { class: 'produk-teks' },
         el('h3', { class: 'produk-nama', text: p.nama }),
-        el('p', { class: 'produk-harga', text: rp(p.harga) }),
+        el('p', { class: 'produk-harga', text: teksHarga(p) }),
         el('p', { class: 'produk-stok' + stok.kelas, text: stok.teks }),
         sub ? el('p', { class: 'produk-sub', text: sub }) : null)
     );
@@ -869,46 +900,64 @@
   }
 
   function bukaDetail(p) {
-    var pilih = p.varian[0] || '', jml = 1;
-    var habis = p.stok !== null && p.stok <= 0;
+    var adaUkuran = punyaUkuran(p);
+    // Pilihan awal: ukuran/varian pertama yang masih ada stoknya
+    var pilih = p.varian[0] || '';
+    for (var iv = 0; iv < p.varian.length; iv++) if (sisaStok(p, p.varian[iv]) > 0) { pilih = p.varian[iv]; break; }
+    var jml = 1;
     var lembar = $('lembarDetail'); lembar.innerHTML = '';
     var out = el('output', { text: '1' });
     var tombol = el('button', { type: 'submit', class: 'tombol tombol-utama' });
+    var elHarga = el('p', { class: 'detail-harga' });
+    var elStok = el('p', { class: 'produk-stok' });
+    function stokPilihan() { var u = ukuran(p, pilih); return u ? u.stok : p.stok; }
     function segar() {
+      var sisa = sisaStok(p, pilih), harga = hargaItem(p, pilih), st = stokPilihan();
+      jml = Math.max(1, Math.min(jml, sisa === Infinity ? 99 : Math.max(1, sisa)));
       out.textContent = String(jml);
+      elHarga.textContent = rp(harga) + (adaUkuran && pilih ? ' / ' + pilih : '');
+      var ts = teksStok({ stok: st }); elStok.className = 'produk-stok' + ts.kelas;
+      elStok.textContent = (adaUkuran && pilih ? pilih + ': ' : '') + ts.teks;
       tombol.innerHTML = '';
-      if (habis || !S.data.setelan.toko_buka) tombol.textContent = habis ? 'Stok habis' : 'Toko sedang tutup';
-      else { tombol.appendChild(el('span', { text: 'Tambah ke nota' })); tombol.appendChild(el('small', { text: rp(jml * p.harga) })); }
-      tombol.disabled = habis || !S.data.setelan.toko_buka;
+      var habis = st !== null && st <= 0, penuh = !habis && sisa <= 0;
+      if (habis || penuh || !S.data.setelan.toko_buka) tombol.textContent = !S.data.setelan.toko_buka ? 'Toko sedang tutup' : (habis ? 'Stok habis' : 'Semua stok sudah di nota');
+      else { tombol.appendChild(el('span', { text: 'Tambah ke nota' })); tombol.appendChild(el('small', { text: rp(jml * harga) })); }
+      tombol.disabled = habis || penuh || !S.data.setelan.toko_buka;
     }
     var pilihan = null;
     if (p.varian.length) {
-      var grup = el('div', { class: 'pilihan', role: 'radiogroup', 'aria-labelledby': 'labelVarian' });
+      var grup = el('div', { class: 'pilihan' + (adaUkuran ? ' ukuran' : ''), role: 'radiogroup', 'aria-labelledby': 'labelVarian' });
       p.varian.forEach(function (v) {
-        grup.appendChild(el('button', { type: 'button', class: 'chip', role: 'radio', 'aria-checked': String(v === pilih), 'aria-pressed': String(v === pilih), text: v,
+        var u = ukuran(p, v), habisU = u && u.stok !== null && u.stok <= 0;
+        var c = el('button', { type: 'button', class: 'chip', role: 'radio', 'data-nilai': v, 'aria-checked': String(v === pilih), 'aria-pressed': String(v === pilih),
           onclick: function () {
-            pilih = v;
-            Array.prototype.forEach.call(grup.children, function (c) { var on = c.textContent === v; c.setAttribute('aria-checked', on); c.setAttribute('aria-pressed', on); });
-          } }));
+            pilih = v; jml = 1;
+            Array.prototype.forEach.call(grup.children, function (x) { var on = x.getAttribute('data-nilai') === v; x.setAttribute('aria-checked', on); x.setAttribute('aria-pressed', on); });
+            segar();
+          } });
+        c.appendChild(el('span', { text: v }));
+        if (u) c.appendChild(el('small', { text: habisU ? 'Habis' : rp(u.harga) }));
+        if (habisU) c.classList.add('habis');
+        grup.appendChild(c);
       });
-      pilihan = el('div', null, el('p', { class: 'label', id: 'labelVarian', text: 'Pilih varian' }), grup);
+      pilihan = el('div', null, el('p', { class: 'label', id: 'labelVarian', text: adaUkuran ? 'Pilih ukuran' : 'Pilih varian' }), grup);
     }
-    var stok = teksStok(p);
     var form = el('form', { class: 'detail-isi', onsubmit: function (e) {
       e.preventDefault();
       if (tambah(p.id, pilih, jml)) { tutupLapis('lapisDetail'); segarKontrol(p.id); toast('Masuk nota: ' + p.nama + (pilih ? ' (' + pilih + ')' : '')); }
     } },
       el('h2', { id: 'detailNama', text: p.nama }),
-      el('p', { class: 'detail-harga', text: rp(p.harga) }),
+      elHarga,
       p.deskripsi ? el('p', { class: 'detail-desk', text: p.deskripsi }) : null,
-      el('p', { class: 'produk-stok' + stok.kelas, text: stok.teks }),
       pilihan,
+      elStok,
       el('div', { class: 'baris-aksi' },
         el('div', { class: 'stepper', role: 'group', 'aria-label': 'Jumlah' },
           el('button', { type: 'button', 'aria-label': 'Kurangi', html: IKON.minus, onclick: function () { if (jml > 1) { jml--; segar(); } } }),
           out,
           el('button', { type: 'button', 'aria-label': 'Tambah', html: IKON.plus, onclick: function () {
-            if (jml < Math.min(99, sisaStok(p))) { jml++; segar(); } else toast('Stok ' + p.nama + ' tinggal ' + sisaStok(p) + ' lagi.');
+            var sisa = sisaStok(p, pilih);
+            if (jml < Math.min(99, sisa)) { jml++; segar(); } else toast('Stok ' + p.nama + (adaUkuran ? ' ' + pilih : '') + ' tinggal ' + sisa + ' lagi.');
           } })
         ),
         tombol
@@ -942,14 +991,14 @@
       var b = S.nota[k], p = produkById(b.id);
       ol.appendChild(el('li', null,
         el('span', { class: 'nm' }, p.nama, b.varian ? el('small', { text: b.varian }) : null),
-        el('span', { class: 'sub', text: rp(b.qty * p.harga) }),
+        el('span', { class: 'sub', text: rp(b.qty * hargaItem(p, b.varian)) }),
         el('div', { class: 'kecil-stepper' },
-          el('span', { text: rp(p.harga) + ' per item' }),
+          el('span', { text: rp(hargaItem(p, b.varian)) + ' per item' }),
           el('div', { class: 'stepper', role: 'group', 'aria-label': 'Jumlah ' + p.nama },
             el('button', { type: 'button', 'aria-label': b.qty === 1 ? 'Hapus dari nota' : 'Kurangi', html: b.qty === 1 ? IKON.x : IKON.minus,
               onclick: function () { tambah(b.id, b.varian, -1); renderNota(); segarKontrol(b.id); } }),
             el('output', { text: String(b.qty) }),
-            el('button', { type: 'button', 'aria-label': 'Tambah', html: IKON.plus, disabled: sisaStok(p) <= 0,
+            el('button', { type: 'button', 'aria-label': 'Tambah', html: IKON.plus, disabled: sisaStok(p, b.varian) <= 0,
               onclick: function () { tambah(b.id, b.varian, 1); renderNota(); segarKontrol(b.id); } })
           )
         )
@@ -1113,6 +1162,10 @@
     Object.keys(S.nota).forEach(function (k) {
       var p = produkById(S.nota[k].id);
       if (!p || (p.varian.length && p.varian.indexOf(S.nota[k].varian) === -1)) delete S.nota[k];
+      else if (punyaUkuran(p)) {
+        var u = ukuran(p, S.nota[k].varian);
+        if (u.stok !== null && S.nota[k].qty > u.stok) { S.nota[k].qty = u.stok; if (u.stok <= 0) delete S.nota[k]; }
+      }
       else if (p.stok !== null && S.nota[k].qty > p.stok) { S.nota[k].qty = p.stok; if (p.stok <= 0) delete S.nota[k]; }
     });
     simpan(KUNCI_NOTA, S.nota);
